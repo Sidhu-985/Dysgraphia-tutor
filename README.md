@@ -3,40 +3,71 @@
 **Project:** Reinforcement-Learning-Based Adaptive Handwriting Intervention
 System for Children with Dysgraphia
 
-This repository contains the full pipeline:
+A tablet handwriting tutor for children with dysgraphia. After each attempt, a
+Double DQN policy chooses the next tutoring action: change difficulty, show a
+hint, enlarge the template, replay the stroke order, switch to tracing or
+free-writing mode, suggest a break, repeat, or continue unchanged. A learned
+policy may act only after it passes a behavioural gate, and every decision then
+goes through a pedagogical layer and a safety layer. If the gate fails, a
+rule-based tutor makes the decisions instead.
+
+**All results are simulated. No child has used the system, and nothing here
+supports a clinical claim.**
 
 ```
-Tablet handwriting input (Flutter)
+Tablet handwriting input (Flutter, source/tablet_app/)
         │  REST (JSON)
         ▼
 FastAPI backend (source/backend/)
         │
         ▼
-Preprocessing  →  Static + Dynamic feature extraction  →  12-D state
+Preprocessing  →  Static + dynamic feature extraction  →  12-D state
         │
         ▼
-Double DQN policy (source/dysgraphia_rl/)  →  Safety layer  →  Intervention controller
+Double DQN policy (checked by the behavioural gate at startup;
+rule-based tutor if the gate fails)
+        │
+        ▼
+Pedagogical layer  →  Safety layer  →  Intervention controller
         │
         ▼
 JSON response  →  Tablet renders feedback / next exercise
 ```
 
-Three parts, each independently developed and independently testable:
+## Current status (version 0.2.1, Nov 2026)
 
-| Part | Path | What it is |
-|---|---|---|
-| Offline RL pre-training core | [`source/dysgraphia_rl/`](source/dysgraphia_rl/README.md) | Gymnasium simulator, Double DQN agent + prioritized replay, baselines, training/eval scripts. **Changed in the Oct 2026 upgrade** (reward v2/v3, break cap, new baselines, generalized audit, 5-seed evaluation). See below. Its own README is kept for the record and is marked superseded. |
-| Backend (this build's main contribution) | [`source/backend/`](source/backend/) | FastAPI app: raw-stroke preprocessing, static (DTW/shape) + dynamic (kinematics) feature extraction, `StateBuilder`, RL policy integration, safety layer, intervention controller, REST API. |
-| Tablet client (this build's main contribution) | [`source/tablet_app/`](source/tablet_app/) | Flutter app: handwriting canvas (x/y/t/pressure/stroke-id capture), exercise display, session controls, feedback rendering. **No ML/RL/feature-extraction logic** — it only captures input and renders the backend's response. |
+| Area | Status |
+|---|---|
+| **Live policy** | **Deployed.** Checkpoint R12-s4 (arm R12, seed 4) from the child-start study passed the behavioural gate, and `/health` reports `policy_mode: dqn`. Checkpoint SHA-256 `411b7d07…`. How it was chosen and integrated: [`INTEGRATION_NOTES.md`](INTEGRATION_NOTES.md) |
+| **Fallback** | If the gate fails when the backend starts, the rule-based tutor makes every decision and `/health` says so. No setting turns the gate off |
+| **Rule layers** | The pedagogical layer (three rules) and the safety layer (forced breaks, limits on escalation and repetition, support under high frustration) run on every decision, learned or rule-based. Version 0.2.1 fixed the de-escalation rule so it no longer fires at the lowest level of a track ([`CHANGELOG.md`](CHANGELOG.md)) |
+| **Exercises** | 52 letters (A–Z, a–z) with stroke-order guides, plus shapes and words, with per-letter mastery tracking ([`source/docs/ALPHABET_UPGRADE.md`](source/docs/ALPHABET_UPGRADE.md)) |
+| **Tablet app** | Version 0.2.0, redesigned, with golden-image tests and an integration smoke test ([`INSTALL.md`](INSTALL.md)). It has been run in a browser but **not yet built or run on a physical Android tablet** |
+| **Backend tests** | After the 0.2.1 fix: 688 passed, 2 failed. Both failures are unrelated to the fix: one needs a legacy checkpoint that is not in this repository, the other is an exercise-catalogue fixture mismatch ([`CHANGELOG.md`](CHANGELOG.md)) |
+| **Known gaps** | The quality score is an engineering proxy, and its slant perturbation test misses the 0.80 target (ρ = 0.78). 7 of the 12 state features still differ in distribution between the tutor's simulator and the backend ([`source/docs/STATE_SCHEMA.md`](source/docs/STATE_SCHEMA.md)) |
+
+## What is in this repository
+
+| Path | What it is |
+|---|---|
+| [`source/backend/`](source/backend/) | FastAPI app: stroke preprocessing, static (DTW/shape) and dynamic (kinematic) features, the 12-D state, the behavioural gate, the policy, the pedagogical and safety layers, the rule-based tutor, the intervention controller, mastery tracking and the REST API |
+| [`source/tablet_app/`](source/tablet_app/) | Flutter client: handwriting canvas (x/y/t/pressure/stroke id), exercises, feedback, progress, and an adult-facing "Tutor insights" view of the policy mode, gate result and each decision. **No ML/RL/feature-extraction logic** — it only captures input and renders the backend's response |
+| [`source/dysgraphia_rl/`](source/dysgraphia_rl/README.md) | The tutor's own RL package: five-profile simulator (`DysgraphiaTutorEnv`), Double DQN agent with prioritised replay, baselines and scripts. The deployed checkpoint is in its `checkpoints/` folder. Its README describes an earlier build and is marked superseded |
+| [`source/docs/`](source/docs/) | Design, audit and protocol documents (listed below) |
+| [`childstart_rl/`](childstart_rl/README.md) | The pre-registered child-start study behind the paper (next section) |
+| [`paper/post_hoc/`](paper/post_hoc/) | The paper's post hoc analyses (next section) |
+| [`docs/`](docs/) | Evaluator guide, evaluator Q&A and accessibility statement |
+| [`INSTALL.md`](INSTALL.md) | Setup and run instructions |
+| [`INTEGRATION_NOTES.md`](INTEGRATION_NOTES.md) | How R12-s4 was chosen and integrated, the safety net, and rollback |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each version |
+| `test_integration.py` | End-to-end check against a running backend |
 
 ## Paper materials: child-start study and post hoc analyses (Nov 2026)
 
 These two folders hold the code and results behind the paper *Safety-Gated Deep
 Reinforcement Learning for Adaptive Handwriting Intervention in Children with
 Dysgraphia: A Pre-Registered Simulation Study*. The current state of the tutor
-itself is in [`CHANGELOG.md`](CHANGELOG.md) (version 0.2.1). Some sections further
-down describe earlier builds and are kept for the record; for example, a
-gate-passing checkpoint *is* now deployed.
+itself is summarised above and in [`CHANGELOG.md`](CHANGELOG.md).
 
 | Folder | What it holds |
 |---|---|
@@ -107,374 +138,278 @@ ablation treats each difficulty level as one exercise.
 All results in this repository are simulated or aggregate. No child has used
 the system, and nothing here supports a clinical claim.
 
-## Alphabet A–Z and DQN deployment upgrade (Nov 2026)
+## Documents in `source/docs/`
 
-| Area | Status |
-|---|---|
-| **52 letters** (A–Z, a–z) | **Done (backend).** Each letter has its own exercise id, multi-stroke guide, four-line writing lines (with a descender line), instruction and session path. A difficulty step stays within shapes, words, capitals or small letters. All 52 pass the font-match test and a live run against the real server (`source/docs/ALPHABET_UPGRADE.md`) |
-| **Tablet alphabet dashboard** | **Written, not compiled.** The "Learn & Write the Alphabet" section has lowercase and uppercase tabs with 26 tiles each, practice groups, a letter page (stroke order, numbers, arrows, "show me how", trace or write on my own, a small ↔ capital switch, previous/next) and a supervisor policy card. The Flutter SDK could not be installed here, so `flutter analyze` and `flutter test` were **not run**; only a syntax check passed |
-| **DQN deployment** | **NOT deployed.** None of the 18 existing checkpoints and none of the 15 newly trained candidates (from a protocol declared before training) passes the unchanged behavioural gate. The rule-based fallback makes the decisions, `/health` says so, and the safety layer is always on (`source/docs/DQN_DEPLOYMENT_AUDIT.md`) |
-| **Gate reporting** | **Done.** The gate cannot be bypassed. `/health` reports the checkpoint SHA-256, architecture and gate result. Every attempt reports its real decision source |
-
-## Upgrade status (Oct 2026). Read this before quoting any number
-
-The audit, the fixes and the results are documented in:
+Several of these record earlier builds and are kept as they were. Where one
+disagrees with [`CHANGELOG.md`](CHANGELOG.md) (for example, the deployment
+audit of 8 Nov, written before R12-s4 passed the gate), the changelog is
+current.
 
 | Document | What it covers |
 |---|---|
-| [`source/docs/ACCEPTANCE_MATRIX.md`](source/docs/ACCEPTANCE_MATRIX.md) | Every requirement as PASS / FAIL / BLOCKED, with evidence, plus the readiness classification |
-| [`source/docs/RL_AUDIT_AND_FIXES.md`](source/docs/RL_AUDIT_AND_FIXES.md) | The reproduced defects, the fixes, the 7-policy × 5-seed comparison for both rounds, and what do-nothing scores |
-| [`source/docs/EVALUATION_PROTOCOL.md`](source/docs/EVALUATION_PROTOCOL.md) | The evaluation protocol, written before training, including the Round 2 amendment |
-| [`source/docs/QUALITY_SCORE.md`](source/docs/QUALITY_SCORE.md) | What the quality proxy is, the perturbation and discrimination results, and the fixes |
-| [`source/docs/DATA_GOVERNANCE.md`](source/docs/DATA_GOVERNANCE.md) | Provenance labels, pseudonymous IDs, real-child collection (disabled), retention, and the Kaggle assessment |
-| [`source/docs/DEMO.md`](source/docs/DEMO.md) | Reproducible commands and a demo walk-through |
-| [`source/docs/STATE_SCHEMA.md`](source/docs/STATE_SCHEMA.md) | Simulator vs backend, feature by feature |
-| [`source/docs/TASK_LEDGER.md`](source/docs/TASK_LEDGER.md) | Task ledger for the final pass |
-
-In short (final-submission pass, 2026-10-29). Full detail is in [`source/docs/ACCEPTANCE_MATRIX.md`](source/docs/ACCEPTANCE_MATRIX.md); the readiness classification is **NOT READY**, because the Flutter app could not be compiled, tested or screenshotted in this environment.
-* The original reward could be gamed: always-break scored 49.25 per episode with zero quality gain. This is fixed and tested.
-* Three predeclared retraining rounds are all reported. Round 3 fixed the simulator/backend observation inconsistencies and is the first to meet the offline criteria: executed breaks 23.3%, quality gain 0.191 [0.168, 0.214], no audit flag. Even so, 99% of its breaks come at low fatigue, its quality gain mostly reflects lowered difficulty, and it **fails the behavioural gate**. **The live backend therefore runs the transparent rule-based fallback.** `/health` reports `policy_mode` and the reasons, and the safety layer applies in every case.
-* Quality-proxy perturbation targets: 4 of 5 met. Slant is ρ 0.778 (FAIL, investigated in `source/docs/QUALITY_SCORE.md`).
-* Simulator vs backend state: 3 encoding inconsistencies fixed, 7 of 12 features still differ (`source/docs/STATE_SCHEMA.md`).
-* Tests (fresh clone): backend 119 passed + 2 disclosed strict xfails; `dysgraphia_rl` 45 passed.
-* Tablet app: redesigned, and parses cleanly at the syntax level. It is **not compiled or run**, because the Flutter SDK host is blocked. No screenshots exist.
+| [`ALPHABET_UPGRADE.md`](source/docs/ALPHABET_UPGRADE.md) | The A–Z alphabet upgrade |
+| [`EXERCISE_INSTRUCTIONS.md`](source/docs/EXERCISE_INSTRUCTIONS.md) | Child-facing instructions for letters, words and shapes |
+| [`DESIGN_SYSTEM.md`](source/docs/DESIGN_SYSTEM.md) | The tablet app's design system |
+| [`QUALITY_SCORE.md`](source/docs/QUALITY_SCORE.md) | What the quality score is, and its perturbation and discrimination results |
+| [`STATE_SCHEMA.md`](source/docs/STATE_SCHEMA.md) | The 12-D state, simulator versus backend, feature by feature |
+| [`DATA_GOVERNANCE.md`](source/docs/DATA_GOVERNANCE.md) | Data provenance labels, pseudonymous IDs, and why real-child data collection is disabled |
+| [`DQN_DEPLOYMENT_AUDIT.md`](source/docs/DQN_DEPLOYMENT_AUDIT.md) | The deployment audit of the earlier checkpoints (8 Nov 2026) |
+| [`DQN_DEPLOYMENT_CANDIDATE_PROTOCOL.md`](source/docs/DQN_DEPLOYMENT_CANDIDATE_PROTOCOL.md) | The protocol for the earlier deployment candidates |
+| [`RL_AUDIT_AND_FIXES.md`](source/docs/RL_AUDIT_AND_FIXES.md) | The RL audit of the October upgrade, its fixes and results |
+| [`EVALUATION_PROTOCOL.md`](source/docs/EVALUATION_PROTOCOL.md) | The predeclared evaluation protocol of the October upgrade |
+| [`SYNTHETIC_POPULATION_EXPERIMENT.md`](source/docs/SYNTHETIC_POPULATION_EXPERIMENT.md) | Experimental training on a broad synthetic learner population |
+| [`ACCEPTANCE_MATRIX.md`](source/docs/ACCEPTANCE_MATRIX.md), [`TASK_LEDGER.md`](source/docs/TASK_LEDGER.md), [`IMPLEMENTATION_SUMMARY.md`](source/docs/IMPLEMENTATION_SUMMARY.md) | Records of the October 2026 final-submission pass |
+| [`DEMO.md`](source/docs/DEMO.md) | A reproducible demo script |
 
 ## Honesty notes (please read before quoting any number from this repo)
 
-- The 12-D state, Double DQN, reward formula, and baseline comparison
-  numbers in `source/dysgraphia_rl/README.md` come from a **simulated** environment
-  with 5 hand-authored virtual learner profiles — **not real children**, and
-  not presented as such anywhere in that module.
-- The backend's `quality_score` (`source/backend/app/state/state_builder.py::compute_quality_score`)
-  is an **engineering proxy** computed from measured static features
-  (stroke similarity, spacing, baseline alignment, pressure stability) — it
-  is explicitly **not** the CNN-based, dataset-trained handwriting-quality
-  scorer described as future work. Nothing in this repo claims clinical
-  validity or diagnostic accuracy.
-- `fatigue_proxy`, `engagement`, and `frustration` are heuristic proxies
-  built from measurable session behaviour (retries, pauses, quality
-  deltas) — there is no sensor that measures a child's affect directly.
-  See `source/backend/app/config.py::SessionDynamicsConfig` for the exact rules.
-- The exercise reference templates in `source/backend/app/exercises.py` (line,
-  wave, loop, figure-eight, zigzag: one per difficulty level 0-4) are **synthetic placeholder shapes** used to exercise the
-  DTW similarity pipeline end-to-end. They are not derived from the Kaggle
-  dysgraphia dataset and are not clinical handwriting content. See
-  "Dataset setup" below for how a real template/letter set plugs in.
-- All feature-extraction tests validate **engineering properties**
-  (repeatability, noise/scale/translation/resampling robustness, numerical
-  stability, sensitivity to intended changes) — none claim clinical
-  accuracy, because there is no clinical ground truth available in this
-  environment to validate against.
-
-## What was actually run and verified in the ORIGINAL build (historical; see "Upgrade status" for current results)
-
-- **`source/backend/`**: dependencies installed into a real virtualenv, the FastAPI
-  app imported and served in-process, a full `/session/start` →
-  `/attempt/submit` round trip executed with synthetic stroke data, and the
-  **full pytest suite (72 tests) run and passing**, covering preprocessing,
-  static features, dynamic features, the state builder, the safety layer,
-  the intervention controller, the RL policy integration, the REST API
-  (via `TestClient`), and two end-to-end pipeline tests.
-- **`source/dysgraphia_rl/`**: its own pytest suite (29 tests) run and passing
-  after two Windows-portability fixes (see table above); its shipped
-  checkpoint loads and produces valid, deterministic greedy actions.
-- **`source/tablet_app/`**: written as complete Flutter/Dart source, but **not
-  built, run, or compiled** — there is no Flutter SDK in the environment
-  this was built in. It has not been visually verified. See "Known
-  limitations" below. A `flutter analyze` / `flutter test` pass by you
-  after `flutter pub get` is the first thing to do with it.
+- **Everything is simulated.** Policies are trained and evaluated in
+  simulators. The child-start study uses real, anonymised children's
+  handwriting measurements only as starting values; the learning dynamics,
+  the reward and 7 of the 12 start values are assumptions.
+- **The quality score is an engineering proxy**, not a clinical measure. It is
+  computed in `source/backend/app/scoring/handwriting_quality.py`
+  (`compute_handwriting_score`) from a shape-similarity term multiplied by
+  structural checks, and is not validated against therapist ratings.
+- **Fatigue, engagement and frustration are heuristics** built from session
+  behaviour (retries, pauses, quality changes); no sensor measures a child's
+  state directly. The rules are in
+  `source/backend/app/config.py::SessionDynamicsConfig`.
+- **Passing the behavioural gate does not make a policy safe.** It shows that
+  the tested failures are absent. The paper's wider post hoc probes found that
+  passing the gate's single struggling-writer state does not generalise
+  ([`paper/post_hoc/`](paper/post_hoc/)).
+- **Feature-extraction tests check engineering properties** (repeatability,
+  robustness to noise, scale and resampling, numerical stability), not clinical
+  accuracy.
 
 ## Repository layout
 
 ```
 Dysgraphia-tutor/
-├── source/                       # the tutor
-│   ├── dysgraphia_rl/                   # Offline RL core (own README/tests/checkpoint/results)
-│   ├── backend/                         # FastAPI backend (this build)
+├── source/
+│   ├── backend/
 │   │   ├── app/
-│   │   │   ├── config.py                     # ALL tunable parameters, in one place
-│   │   │   ├── preprocessing/stroke_preprocessing.py
-│   │   │   ├── features/static_features.py   # "what" was written (DTW/shape/geometry)
-│   │   │   ├── features/dynamic_features.py  # "how" it was written (kinematics/timing)
-│   │   │   ├── state/state_builder.py        # features + session -> 12-D state
-│   │   │   ├── state/session_context.py      # per-session rolling state
-│   │   │   ├── rl_integration/policy_service.py  # the ONLY file touching the RL agent
-│   │   │   ├── dysgraphia_rl_bridge.py       # wires into source/dysgraphia_rl/ without modifying it
-│   │   │   ├── safety/safety_layer.py        # policy -> safety-checked action
-│   │   │   ├── interventions/intervention_controller.py  # action -> tablet instruction
-│   │   │   ├── exercises.py                  # exercise/reference-template registry
-│   │   │   ├── storage.py                    # session store + durable attempt/reward log
-│   │   │   ├── schemas.py                    # all REST request/response models
-│   │   │   ├── api/routes.py                 # the REST surface
-│   │   │   └── main.py                       # FastAPI app entry point
-│   │   ├── tests/                # 72 tests (unit + integration + API + e2e)
-│   │   ├── requirements.txt
-│   │   └── pytest.ini
-│   ├── tablet_app/                       # Flutter client (this build)
-│   │   ├── lib/
-│   │   │   ├── models/            # StrokePoint, Exercise, AttemptResult (wire-format mirrors)
-│   │   │   ├── services/api_service.dart      # the ONLY file that calls the backend
-│   │   │   ├── widgets/            # HandwritingCanvas, ExerciseDisplay, SessionControls, FeedbackOverlay
-│   │   │   └── screens/            # SessionScreen, WritingScreen
-│   │   ├── test/widget_test.dart  # written, not executed (no Flutter SDK here)
-│   │   └── pubspec.yaml
-│   └── docs/                   # design, audit and protocol documents
-├── childstart_rl/                # child-start study behind the paper (see above)
-├── paper/post_hoc/               # post hoc analyses for the paper (see above)
-├── docs/                         # evaluator guide, evaluator Q&A, accessibility
-├── CHANGELOG.md
-├── INSTALL.md
-├── INTEGRATION_NOTES.md
+│   │   │   ├── config.py                  # all tunable settings, in one place
+│   │   │   ├── preprocessing/             # stroke cleaning and resampling
+│   │   │   ├── features/                  # static (DTW/shape) and dynamic (kinematic) features
+│   │   │   ├── scoring/                   # handwriting quality score
+│   │   │   ├── state/                     # 12-D state and per-session context
+│   │   │   ├── rl_integration/            # policy service, behavioural gate,
+│   │   │   │                              #   pedagogical layer, rule-based tutor
+│   │   │   ├── safety/                    # safety layer
+│   │   │   ├── interventions/             # action -> next exercise / instruction
+│   │   │   ├── mastery/                   # per-letter mastery tracking
+│   │   │   ├── synthetic/                 # handwriting perturbations for tests
+│   │   │   ├── exercises.py, letter_templates.py
+│   │   │   ├── dysgraphia_rl_bridge.py    # connects to source/dysgraphia_rl/
+│   │   │   ├── storage.py                 # SQLite attempt log
+│   │   │   ├── schemas.py, api/           # REST models and routes
+│   │   │   └── main.py                    # FastAPI entry point
+│   │   ├── tests/
+│   │   └── requirements.txt
+│   ├── tablet_app/                        # Flutter client (lib/, test/, integration_test/, android/, web/)
+│   ├── dysgraphia_rl/                     # tutor simulator, agent, deployed checkpoint
+│   └── docs/
+├── childstart_rl/                         # child-start study (paper)
+├── paper/post_hoc/                        # post hoc analyses (paper)
+├── docs/                                  # evaluator guide, Q&A, accessibility
+├── CHANGELOG.md, INSTALL.md, INTEGRATION_NOTES.md
 ├── test_integration.py
-├── README.md                     # this file
-└── .gitignore
+└── README.md
 ```
 
-## Prerequisites
+## Setup and running
 
-- Python 3.10–3.12
-- Flutter SDK 3.13+ (Dart 3+) — only needed to run/build the tablet app
-- No GPU required (CPU-only PyTorch is sufficient for both training and inference at this scale)
-
-## Installation
-
-Nothing is vendored in this ZIP — install everything yourself:
+Full instructions, including the Android build and the guided demo, are in
+[`INSTALL.md`](INSTALL.md). In short:
 
 ```bash
-# Backend (includes dysgraphia_rl's own dependencies, since the backend
-# imports it directly — see source/backend/app/dysgraphia_rl_bridge.py)
+# Backend (Python 3.10-3.12, CPU is enough)
 cd source/backend
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-```
-
-```bash
-# Tablet app
-cd source/tablet_app
-flutter pub get
-```
-
-If you want to run `source/dysgraphia_rl/`'s own scripts/tests standalone (its
-own README documents this in more detail), its `requirements.txt` is a
-subset of the backend's, so the same venv works:
-
-```bash
-cd source/dysgraphia_rl
-pip install -r requirements.txt   # already satisfied if you installed source/backend/requirements.txt
-```
-
-## Backend setup & running
-
-```bash
-cd source/backend
-source .venv/bin/activate
+pip install scikit-learn gymnasium # not yet listed in requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Then open `http://127.0.0.1:8000/docs` for interactive Swagger docs, or
-`GET http://127.0.0.1:8000/health` to confirm the RL checkpoint loaded.
-
-Key endpoints:
-
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/session/start` | Start a session for a child, get the first exercise |
-| POST | `/attempt/submit` | Submit one handwriting attempt (the main pipeline call) |
-| POST | `/session/{id}/break_complete` | Tell the backend a suggested break was taken |
-| GET  | `/session/{id}/summary` | Current session state (fatigue/engagement/history/etc) |
-| POST | `/session/{id}/end` | End a session |
-| GET  | `/exercises`, `/exercise/{id}` | List/inspect exercises |
-| GET  | `/health` | Liveness + whether the RL checkpoint loaded |
-
-Attempt/session state is process-local (in memory); every submitted
-attempt's full feature/state/action/reward record is durably logged to a
-local SQLite file at `source/backend/data/dysgraphia_tutor.db` (created on first
-run) for later analysis — see `source/backend/app/storage.py`.
-
-## Flutter (tablet) setup & running
+Check that the learned policy is live:
 
 ```bash
+curl http://127.0.0.1:8000/health
+```
+
+Look for `"policy_mode": "dqn"` and `"behavioral_gate_passed": true`. If
+`policy_mode` is `rule_based_fallback`, the gate failed and the rule-based
+tutor is deciding.
+
+```bash
+# Tablet app (Flutter 3.27 or later)
 cd source/tablet_app
 flutter pub get
 flutter run --dart-define=BACKEND_URL=http://127.0.0.1:8000
 ```
 
-Backend URL notes (see `lib/main.dart`):
-- Android emulator → host machine: `http://10.0.2.2:8000`
-- iOS simulator / desktop / web on the same machine: `http://127.0.0.1:8000`
-- Physical tablet on the same network: your host machine's LAN IP
+Use `http://10.0.2.2:8000` from the Android emulator, or the host's LAN address
+from a tablet on the same network.
 
-**This app was written but not compiled/run/visually verified in this
-build** (no Flutter SDK available in the environment this was produced
-in). Run `flutter analyze` and `flutter test` first; fix whatever surfaces
-before trusting it against a real device.
+Endpoints:
 
-## Dataset setup
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/session/start` | Start a session for a child (pseudonymous ID), get the first exercise |
+| POST | `/attempt/submit` | Submit one handwriting attempt (the main pipeline call) |
+| POST | `/session/{id}/break_complete` | Tell the backend a suggested break was taken |
+| GET  | `/session/{id}/summary` | Current session state |
+| GET  | `/session/{id}/transitions` | The session's logged transitions |
+| POST | `/session/{id}/end` | End a session |
+| GET  | `/exercises`, `/exercise/{id}` | List or inspect exercises |
+| GET  | `/health` | Liveness, policy mode, gate result and checkpoint hash |
 
-No dataset is bundled. Two independent kinds of data feed this system,
-and they are **not interchangeable**:
+Session state is kept in memory. Every attempt's features, state, raw,
+pedagogical and final actions, decision source and reward are logged to a local
+SQLite file, `source/backend/data/dysgraphia_tutor.db`, created on first run.
+It holds only the sessions you create.
 
-1. **Image-only handwriting datasets** (e.g. a Kaggle dysgraphia dataset)
-   contain shape/appearance information only — no pressure, no timing, no
-   stroke order. Useful for training a CNN quality scorer (see "Next
-   steps"), but cannot supply dynamic (kinematic) features.
-2. **Real tablet telemetry** (x, y, t, pressure, stroke id) is what
-   `source/backend/app/features/dynamic_features.py` actually needs, and only a
-   real or realistically-mocked tablet session can supply it (see
-   `source/backend/tests/test_e2e_pipeline.py::_mock_tablet_attempt` for what
-   "realistic mock" means here).
+## Data
 
-To wire in a real exercise/template set: edit `source/backend/app/exercises.py`
-(`EXERCISES` dict) — nothing else needs to change, since `StateBuilder`,
-the RL agent, and the UI never see exercise definitions directly.
+- No dataset is bundled. The child-start study derives its start states from a
+  restricted-access dataset; those per-child tables are not in this repository
+  (see the `childstart_rl/` notes above).
+- Real-child data collection is disabled in the software
+  ([`source/docs/DATA_GOVERNANCE.md`](source/docs/DATA_GOVERNANCE.md)).
+- Exercise templates and stroke-order guides are defined in
+  `source/backend/app/letter_templates.py` and `source/backend/app/exercises.py`.
 
-## Model setup
+## Model
 
-The Double DQN checkpoint used by the backend is
-`source/dysgraphia_rl/checkpoints/double_dqn.pt`, already trained and shipped
-(see `source/dysgraphia_rl/README.md` for how/why). `source/backend/app/config.py::RLConfig`
-points at it by relative path; override `RL_CHECKPOINT_PATH` to point at a
-different one.
+- The deployed checkpoint is `source/dysgraphia_rl/checkpoints/double_dqn.pt`
+  (R12-s4), with its manifest `double_dqn.json`. The checkpoint it replaced is
+  kept in `checkpoints/backup_pre_R12_4/`.
+- `RLConfig` in `source/backend/app/config.py` points to it; set
+  `RL_CHECKPOINT_PATH` to use another file. The backend re-runs the behavioural
+  gate on whatever checkpoint it loads.
+- Switching checkpoints and rolling back are described in
+  [`INTEGRATION_NOTES.md`](INTEGRATION_NOTES.md).
 
-## How to train
+## Training
 
-```bash
-cd source/dysgraphia_rl
-python scripts/train_dqn.py --episodes 400 --seed 0
-# -> writes checkpoints/double_dqn.pt and results/training_curve.png
-python scripts/evaluate_baselines.py --episodes 150 --seed 0
-```
+- **The paper's policies** (arms A, R12 and R12E) are trained with
+  [`childstart_rl/`](childstart_rl/README.md). Its README has the commands.
+- **The earlier five-profile training** uses the tutor's own simulator:
+  `cd source/dysgraphia_rl` and `python scripts/train_dqn.py --help` for the
+  options. Checkpoints from this route all failed the behavioural gate
+  (`source/docs/DQN_DEPLOYMENT_AUDIT.md`).
 
-See `source/dysgraphia_rl/README.md` for full detail (results table, baselines,
-reproducibility, the two real bugs found and fixed during that module's
-own development).
+## How one attempt is processed
 
-## How the complete pipeline works (attempt lifecycle)
+1. The tablet captures raw strokes and calls `POST /attempt/submit` with a
+   time-ordered list of points.
+2. `api/deps.py` regroups the points into strokes.
+3. `preprocessing/` cleans each stroke (outlier clipping, timestamp
+   de-duplication, resampling).
+4. `features/static_features.py` computes DTW shape similarity to the
+   exercise's template, spacing, baseline alignment and other shape features.
+5. `features/dynamic_features.py` computes speed, smoothness, pauses, pressure
+   statistics and the retry count.
+6. `scoring/handwriting_quality.py` computes the quality score, and
+   `state/state_builder.py` combines the features with the session's history
+   into the 12-D state.
+7. `rl_integration/policy_service.py` picks an action: the Double DQN
+   (greedy) if the gate passed at startup, otherwise the rule-based tutor in
+   `rl_integration/intelligent_tutor.py`. An invalid state never reaches the
+   network; the safe default `CONTINUE_NO_CHANGE` is used instead.
+8. `rl_integration/pedagogical_layer.py` may replace the action (repeated-failure
+   de-escalation, post-break progression, action diversity).
+9. `safety/safety_layer.py` checks it against the session and the safety limits
+   and may override it.
+10. `interventions/intervention_controller.py` turns the final action into the
+    next exercise or instruction, using per-letter mastery from `mastery/`.
+11. The raw, pedagogical and final actions, the decision source and the reward
+    are logged (`storage.py`) and returned to the tablet in one JSON response.
 
-1. Tablet captures raw strokes (`HandwritingCanvas`) and calls
-   `POST /attempt/submit` with a flat, time-ordered list of points.
-2. `api/deps.py::points_to_strokes` regroups points by `stroke_id`.
-3. `preprocessing/stroke_preprocessing.py` cleans each stroke (outlier
-   clipping, timestamp de-duplication).
-4. `features/static_features.py` computes DTW-based shape similarity to
-   the exercise's reference template, spacing, baseline alignment, etc.
-5. `features/dynamic_features.py` computes speed, smoothness, pauses,
-   pressure stats, retry count, etc, independently of (4).
-6. `state/state_builder.py` combines (4) + (5) + the session's rolling
-   history (fatigue/frustration/engagement/quality history) into the
-   canonical 12-D state vector, via `dysgraphia_rl`'s own
-   `build_state_vector` (single source of truth, shared with the
-   simulator/training pipeline).
-7. `rl_integration/policy_service.py` runs the trained Double DQN's
-   online network greedily (`epsilon=0` by default) to pick one of 10
-   actions.
-8. `safety/safety_layer.py` checks the proposed action against session
-   history and safety limits, possibly overriding it.
-9. `interventions/intervention_controller.py` turns the final action into
-   a concrete instruction (difficulty delta, hint, break, etc).
-10. Every stage's output, plus the reward and its individual components,
-    is logged to SQLite (`storage.py`) and returned to the tablet as one
-    JSON response.
+## Tuning
 
-## How to modify/tune the static feature extractor
+All settings are in `source/backend/app/config.py` and can also be set with
+environment variables:
 
-Edit `source/backend/app/config.py::StaticFeatureConfig` (DTW band width,
-distance→similarity scale, expected spacing/tolerance, baseline-fit
-fraction) or `source/backend/app/features/static_features.py` directly. Nothing
-else needs to change — the dynamic extractor, StateBuilder, RL agent, and
-UI don't know how static features are computed, only their names/ranges.
+| Setting class | Prefix | Controls |
+|---|---|---|
+| `StaticFeatureConfig` | `STATICFEAT_` | DTW band, similarity scale, spacing and baseline settings |
+| `DynamicFeatureConfig` | `DYNFEAT_` | Pause threshold, sampling-rate guard, expected speed |
+| `QualityScoreConfig`, `HandwritingScoreConfig` | `QUALITY_`, `HWSCORE_` | The quality score |
+| `SessionDynamicsConfig` | `SESSDYN_` | Fatigue, engagement and frustration heuristics |
+| `RewardConfigOverride` | `REWARD_` | Reward weights at the backend |
+| `SafetyConfig` | `SAFETY_` | Break, escalation, repetition and frustration limits |
+| `PedagogicalLayerConfig` | `PEDAGOGICAL_` | The three pedagogical rules |
+| `RLConfig` | `RL_` | Checkpoint path and policy settings |
 
-## How to modify/tune the dynamic feature extractor
-
-Edit `source/backend/app/config.py::DynamicFeatureConfig` (pause threshold,
-minimum reliable sampling rate, expected speed baseline) or
-`source/backend/app/features/dynamic_features.py` directly. Same independence
-guarantee as above.
-
-## How to modify/tune RL hyperparameters
-
-`source/dysgraphia_rl/agents/double_dqn_agent.py::DoubleDQNAgent.__init__` takes
-`lr`, `gamma`, `buffer_capacity`, `target_sync_every` as constructor
-arguments; `scripts/train_dqn.py --help` exposes the training-time knobs
-(episodes, epsilon schedule, warmup steps, seed). Reward weights are
-tunable at the backend layer without retraining via
-`source/backend/app/config.py::RewardConfigOverride` (falls back to
-`dysgraphia_rl`'s own defaults when left `None`), and independently at the
-simulator/training layer via `dysgraphia_rl`'s own `RewardWeights`.
-
-## How to tune the safety layer
-
-`source/backend/app/config.py::SafetyConfig` — escalation limits, repetition
-limits, fatigue/frustration thresholds, forced-break attempt cap. All
-overrides are also available as environment variables (`SAFETY_*`, see
-each config class's `model_config`).
+Changing a setting does not retrain the policy. Do not weaken the behavioural
+gate to let a checkpoint through.
 
 ## Testing
 
 ```bash
 cd source/backend
-source .venv/bin/activate
-pytest -q            # 119 passed + 2 strict xfail (disclosed in source/docs/ACCEPTANCE_MATRIX.md)
+python -m pytest -q tests
 
 cd ../dysgraphia_rl
-pytest -q            # 45 passed (29 original + 16 reward-v2/v3, break-cap and audit tests)
+python -m pytest -q
+
+cd ../tablet_app
+flutter analyze
+flutter test
 ```
 
 ```bash
-cd source/tablet_app
-flutter test          # written, not run in this build -- run it yourself
+# End-to-end check, with the backend running
+python test_integration.py
 ```
 
-Backend test files, by concern:
+Backend test files include:
 
 | File | Covers |
 |---|---|
-| `test_preprocessing.py` | resampling/scale/translation robustness, outlier clipping |
-| `test_static_features.py` | repeatability, noise/scale/translation/resampling robustness, numerical stability, sensitivity to intended shape changes |
-| `test_dynamic_features.py` | speed/pause/pressure/retry correctness, missing-pressure handling, low-sample-rate acceleration guard |
-| `test_state_builder.py` | canonical 12-D ordering, history accumulation, fatigue/frustration dynamics |
-| `test_safety.py` | escalation blocking, repetition blocking, forced breaks, override transparency |
-| `test_intervention_controller.py` | every action maps to a valid, bounded intervention |
-| `test_rl_integration.py` | checkpoint loads, deterministic greedy action, argmax consistency |
-| `test_api.py` | full REST surface via `TestClient`, error handling |
-| `test_e2e_pipeline.py` | raw mocked stylus input → ... → intervention, single- and multi-attempt |
-| `test_safety_rules_v2.py` | fatigue ≥ 0.7 forced break, break cap, high-frustration support, no escalation after failure |
-| `test_behavioral_gate.py` | gate rejects the original checkpoint, always-break and NaN policies; missing or corrupt checkpoint → fallback |
-| `test_live_scenarios.py` | scenarios S1–S7, inference failure, invalid state, NaN body, concurrency singleton race |
-| `test_quality_perturbation.py` | Spearman ρ ≥ 0.8 per perturbation type (slant is a disclosed strict xfail) |
+| `test_preprocessing.py`, `test_static_features.py`, `test_dynamic_features.py` | Preprocessing and feature extraction (robustness, stability, sensitivity) |
+| `test_handwriting_quality.py`, `test_quality_perturbation.py` | The quality score and its perturbation targets |
+| `test_state_builder.py`, `test_sim_backend_consistency.py` | The 12-D state and its agreement with the simulator |
+| `test_behavioral_gate.py`, `test_dqn_deployment.py`, `test_rl_integration.py` | The gate, the deployed checkpoint and policy loading |
+| `test_pedagogical_layer.py` | The three pedagogical rules, including the 0.2.1 de-escalation fix |
+| `test_safety.py`, `test_safety_rules_v2.py` | The safety layer |
+| `test_intelligent_tutor.py` | The rule-based tutor |
+| `test_intervention_controller.py`, `test_level4_progression.py` | Intervention mapping and same-level letter rotation |
+| `test_alphabet_catalogue.py`, `test_exercise_catalogue.py`, `test_letter_templates.py` | The exercise catalogue and letter templates |
+| `test_api.py`, `test_e2e_pipeline.py`, `test_live_scenarios.py`, `test_integration_audit.py` | The REST API and end-to-end scenarios |
 
 ## Known limitations
 
-- The Flutter app is source-complete but **unbuilt/untested** in this
-  environment — no visual verification, no `flutter analyze`/`flutter
-  test` run. Treat it as a first-compile candidate, not a verified UI.
-- No real child interaction data exists; the RL policy was trained purely
-  in `dysgraphia_rl`'s simulator (5 hand-authored virtual profiles), and
-  the backend's `quality_score` is a measured-feature proxy, not a
-  clinically validated score.
-- No CNN handwriting-quality scorer is trained or integrated (Kaggle
-  dataset training is listed as future work in `source/dysgraphia_rl/README.md`
-  and not duplicated here).
-- Session/attempt state is in-memory + local SQLite — fine for a research
-  prototype, not for multi-instance production deployment.
-- The exercise/reference-template set is 3 synthetic placeholder shapes,
-  not real letter/word content.
-- Reward-hacking auditing (`dysgraphia_rl.utils.reward_utils.audit_action_distribution`)
-  is implemented and tested but not yet wired into a backend endpoint —
-  the raw ingredients (`safe_action_id` per attempt, in SQLite) are there;
-  running the audit against real logs is a follow-up script, not
-  implemented here.
+- All learning dynamics, the reward and most start values are simulated
+  assumptions; how well the policy transfers to real children is unknown.
+- The deployed checkpoint was selected on the same in-tutor evaluation that
+  reports its results, so those results are optimistic.
+- The quality score is not validated against therapist ratings, slant is below
+  its perturbation target, pressure is missing on many touch screens, and
+  spacing is undefined for single-stroke letters.
+- 7 of the 12 state features still differ between the tutor's simulator and
+  the backend.
+- The tablet app has not been built or run on a physical Android tablet, and
+  decision latency has not been formally benchmarked.
+- Session state is in memory plus a local SQLite file: fine for a research
+  prototype, not for a multi-instance deployment.
 
-## Next steps (beyond this build)
+## Next steps
 
-1. Train the CNN handwriting-quality scorer on a real dataset (e.g.
-   Kaggle's dysgraphia dataset) and substitute it for
-   `compute_quality_score` at its single call site in
-   `source/backend/app/state/state_builder.py::build_state`.
-2. Replace the synthetic exercise templates with a real letter/word set.
-3. Build/run/visually verify the Flutter app against the running backend.
-4. Collect real (consented, IRB-appropriate) child interaction data and
-   compare the simulator-trained policy's behaviour against it.
-5. Export the trained policy to ONNX for on-device inference, if offline
-   operation becomes a requirement.
+1. Replace each single-state gate probe with a population of states, with
+   thresholds fixed in advance.
+2. Run a larger, powered confirmatory study of the child-start hypotheses.
+3. Replace the simulator-only reward signal with short standardised probe
+   tasks that a real tutor can give.
+4. Validate the quality score against therapist ratings and calibrate writing
+   speed with real timing data.
+5. Build and test the app on a stylus tablet, benchmark latency, and consider
+   on-device inference.
+6. With ethics approval and therapist supervision, pilot the tutor with the
+   rule-based policy first, compare real and simulated states, and only then
+   consider learned policies.
