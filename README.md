@@ -29,6 +29,84 @@ Three parts, each independently developed and independently testable:
 | Backend (this build's main contribution) | [`backend/`](backend/) | FastAPI app: raw-stroke preprocessing, static (DTW/shape) + dynamic (kinematics) feature extraction, `StateBuilder`, RL policy integration, safety layer, intervention controller, REST API. |
 | Tablet client (this build's main contribution) | [`tablet_app/`](tablet_app/) | Flutter app: handwriting canvas (x/y/t/pressure/stroke-id capture), exercise display, session controls, feedback rendering. **No ML/RL/feature-extraction logic** — it only captures input and renders the backend's response. |
 
+## Paper materials: child-start study and post hoc analyses (Nov 2026)
+
+These two folders hold the code and results behind the paper *Safety-Gated Deep
+Reinforcement Learning for Adaptive Handwriting Intervention in Children with
+Dysgraphia: A Pre-Registered Simulation Study*. The current state of the tutor
+itself is in [`CHANGELOG.md`](CHANGELOG.md) (version 0.2.1). Some sections further
+down describe earlier builds and are kept for the record; for example, a
+gate-passing checkpoint *is* now deployed.
+
+| Folder | What it holds |
+|---|---|
+| [`childstart_rl/`](childstart_rl/README.md) | The pre-registered child-start study: trains the tutor's Double DQN in three arms (A, R12, R12E; seeds 0–9), gates the exported checkpoints, and produces the paper's main results |
+| [`paper/post_hoc/`](paper/post_hoc/) | The post hoc analyses added after review, with their aggregate results as JSON |
+
+### `childstart_rl/`
+
+| Path | Contents |
+|---|---|
+| `docs/PREREG_R12_vs_A.md` | Protocol for the primary hypothesis, written 8 Nov 2026 before any R12-vs-A comparison (called H9 here, H1 in the paper) |
+| `docs/PREREG_R12E_context_starts.md` | Protocol for the exploratory R12E arm, written 10 Nov 2026 before any R12E result |
+| `configs/` | `phase5.yaml` (the locked training settings), `start_contexts.yaml` and the earlier phase configs |
+| `run_experiment.py`, `scripts/`, `src/dgpop/` | Training, analysis and report code, simulator and agent |
+| `tutor_integration/` | `gate_check.py` (the behavioural gate), checkpoint export and evaluation in the tutor's own simulator |
+| `exports/` | The 30 best-validation checkpoints in the tutor's format, `childstart_<arm>_<seed>_best.pt` with a manifest each (plus three `smoke_` pipeline checks) |
+| `outputs/childstart/REPORT.md`, `tables/`, `deploy_candidates.csv` | Aggregate results: primary hypothesis (`h9.csv`), learning check, held-out scores by arm and set, R12E contrasts, baselines, and the gate result for every exported checkpoint |
+| `tests/` | The package's test suite |
+
+The deployed checkpoint `source/dysgraphia_rl/checkpoints/double_dqn.pt` is
+byte-identical to `childstart_rl/exports/childstart_R12_4_best.pt` (R12, seed 4;
+"R12-s4" in the paper).
+
+**Not included, on purpose:**
+- `data/`. It holds the per-child start tables (`state12_table*.csv`), which are
+  derived from a restricted-access dataset (Zvoncakova et al., Zenodo,
+  doi:10.5281/zenodo.18299326) and must not be shared, and the accepted
+  simulator parameter sets. Training the R12 and R12E arms and evaluating on
+  held-out children need the per-child tables, so those steps can only be
+  re-run with your own access to the dataset (`scripts/build_state12.py`
+  builds the table from it).
+- The per-run training outputs (`outputs/childstart/runs/`, `agents/`, `jobs/`)
+  and logs. Re-running the training produces them.
+
+Setup, tests and training commands are in
+[`childstart_rl/README.md`](childstart_rl/README.md).
+
+### `paper/post_hoc/`
+
+All of these were run after the pre-registered results were known and are
+labelled post hoc in the paper.
+
+| Script | What it does | Result file |
+|---|---|---|
+| `posthoc_same_ckpt.py` | Gates the final checkpoints and evaluates the best-validation checkpoints on the held-out sets, so both measures exist for the same networks; also records the fatigue levels each arm visits in training | `same_checkpoint_results.json` |
+| `posthoc_ablation.py` | Runs each policy in the tutor's simulator raw, with the safety layer only, and with the pedagogical and safety layers, on the same 200 episode seeds, using the backend's own layer code | `layer_ablation_results.json` |
+| `deesc_check.py` | Counts where the pedagogical layer's de-escalation rule fires for R12-s4; showed it fired almost only at the easiest level | (printed) |
+| `posthoc_ablation_v2.py` | The same ablation after the de-escalation fix (CHANGELOG 0.2.1) | `layer_ablation_fixed_results.json` |
+| `posthoc_wide_gate.py`, `posthoc_wide_gate_pops.py` | Report-only: widens the single-state gate probes G1/G6 and G3, plus a high-fatigue check, to 300 random states each, for all 30 checkpoints. Does not change the deployment gate | `wide_gate_results.json` |
+| `posthoc_wide_gate_safety.py` | Re-scores the gate-passing checkpoints on the wide struggling-writer and high-fatigue states after the real safety layer | `wide_gate_after_safety_results.json` |
+
+How to run them (each script's first lines give its exact arguments):
+
+```bash
+# child-start environment (childstart_rl/requirements.txt)
+python paper/post_hoc/posthoc_same_ckpt.py childstart_rl same_ckpt.json        # needs the private data/ tables
+python paper/post_hoc/posthoc_wide_gate.py childstart_rl paper/post_hoc/wide_gate.json
+
+# backend environment (source/backend/requirements.txt)
+python paper/post_hoc/posthoc_ablation_v2.py source childstart_rl/exports ablation_fixed.json 200
+python paper/post_hoc/posthoc_wide_gate_safety.py source childstart_rl wide_gate_safety.json
+```
+
+`posthoc_wide_gate_safety.py` reads the wide-gate output as `wide_gate.json`
+from its own folder, so run `posthoc_wide_gate.py` first, as above. The tutor simulator has no letter identity, so the
+ablation treats each difficulty level as one exercise.
+
+All results in this repository are simulated or aggregate. No child has used
+the system, and nothing here supports a clinical claim.
+
 ## Alphabet A–Z and DQN deployment upgrade (Nov 2026)
 
 | Area | Status |
