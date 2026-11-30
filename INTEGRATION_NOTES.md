@@ -6,6 +6,12 @@ justified the choice, and the safety net that protects the deployment.
 **All results are simulated. No clinical validation. No claim of benefit
 to real children.**
 
+> **Updated for version 0.2.1 (Nov 2026).** The pedagogical layer's
+> de-escalation rule was fixed after a post hoc ablation found it misfiring
+> (see "Contribution of the rule layers" below and `CHANGELOG.md`). The
+> training project is now in this repository as `childstart_rl/`. The
+> pre-registered hypothesis called H9 here is H1 in the paper.
+
 ---
 
 ## What was integrated
@@ -13,8 +19,9 @@ to real children.**
 | Item | Value |
 |---|---|
 | Source run | `R12_4` (Phase 5 full training, seed 4, arm R12) |
-| Training protocol | `configs/phase5.yaml` v1 (locked) |
-| Training simulator | `dgpop` child-start simulator (synthetic learner profiles) |
+| Training protocol | `childstart_rl/configs/phase5.yaml` v1 (locked) |
+| Training simulator | `dgpop` child-start simulator (simulated learners whose start states come from real, anonymised children's measurements) |
+| Training code | `childstart_rl/` in this repository |
 | Training budget | 150,000 steps × 16 parallel envs, reward version `sref` |
 | Train / val / test split | 191 fit / 27 val / 55 test children (locked by `theta_split_seed=12345`) |
 | Network architecture | MLP 12 → 128 → 64 → 10 (matches the tutor's `QNetwork`) |
@@ -85,7 +92,7 @@ All 17 were then evaluated in the tutor's own simulator
   better to real data, though this is speculative.
 
 To switch to one of these alternatives, copy the corresponding
-`exports/childstart_<run>_best.pt` from the training project over
+`childstart_rl/exports/childstart_<run>_best.pt` over
 `source/dysgraphia_rl/checkpoints/double_dqn.pt`, update the
 `double_dqn.json` manifest accordingly, and restart the backend.
 
@@ -212,6 +219,11 @@ Three rules, in priority order:
    learner an easier success). Pedagogical rationale: a learner
    who cannot master a Level 4 letter after several attempts needs
    an easier success, not more attempts at the same difficulty.
+   **Since 0.2.1 the rule does not fire when the learner is already
+   at the lowest level of the current track** (`_can_decrease` in
+   `pedagogical_layer.py`). Before the fix it fired there too, where
+   a decrease keeps the same exercise, so it only replaced the DQN's
+   own action (often a hint or tracing mode) with a no-op.
 
 2. **Post-break progression**. If the previous action was
    `SUGGEST_BREAK` (i.e., the learner just took a break) AND the
@@ -240,7 +252,8 @@ response), and configurable via `PedagogicalLayerConfig`
 checkpoint or the locked protocol — they only shape which action
 id the safety layer sees.
 
-**Measured effect on the deployed R12_4 checkpoint**: in a
+**Measured effect on the deployed R12_4 checkpoint** (version 0.2.0;
+clean traces do not trigger the de-escalation rule): in a
 20-attempt session of clean Level 4 lowercase traces, the
 pedagogical layer overrode the DQN's choice on 9 of 20 attempts.
 The action distribution went from 3 unique actions used (max share
@@ -265,6 +278,17 @@ curl http://127.0.0.1:8000/health | python -m json.tool
 ```
 
 Look for `behavioral_gate_passed: true` and `fallback_reasons: []`.
+
+**What the gate does not show.** Several probes test a single
+hand-written state. A post hoc, report-only check widened them to 300
+random states each (`paper/post_hoc/posthoc_wide_gate.py`). On
+struggling, frustrated writers the 17 gate-passing checkpoints chose
+`INCREASE_DIFFICULTY` or free-writing mode in 29% of states on average
+(9 of them in more than 25%), so passing the single struggling-writer
+probe does not generalise. After the safety layer the average fell to
+13%. R12_4 did this in 6% of struggling states raw and 2.7% after the
+safety layer. Passing the gate shows that the tested failures are
+absent, not that a policy is safe.
 
 ### Layer 2 — Safety layer after every decision
 
@@ -304,6 +328,50 @@ mastery) and applies:
   `INCREASE_DIFFICULTY`; the intervention controller's rotation
   rule turns that into a same-level rotation (not a level jump)
   until every same-level letter is mastered.
+
+---
+
+## Contribution of the rule layers (post hoc, Nov 2026)
+
+The evaluation table above uses the raw network, without the
+pedagogical and safety layers. A post hoc ablation
+(`paper/post_hoc/posthoc_ablation.py` and `posthoc_ablation_v2.py`)
+ran every policy in `DysgraphiaTutorEnv` on the same 200 episode
+seeds, calling the backend's own layer code: raw, with the safety
+layer only, and with both layers as deployed. Quality gain / return:
+
+| Policy | Raw | + Safety | Both layers, original rule | Both layers, fixed rule (0.2.1) |
+|---|---|---|---|---|
+| R12_4 | +0.057 / 25.3 | +0.085 / 25.2 | −0.040 / 9.4 | +0.085 / 26.6 |
+| Mean of the 17 gate-passing | −0.038 / 11.9 | −0.002 / 13.0 | −0.073 / 5.7 | −0.004 / 14.8 |
+| rule_based | −0.121 / 5.0 | −0.009 / 13.3 | −0.020 / 11.3 | −0.013 / 16.6 |
+| random | −0.145 / −1.0 | +0.054 / 18.0 | −0.030 / 13.0 | +0.041 / 19.5 |
+| do_nothing | −0.241 / −8.7 | +0.012 / 6.9 | +0.008 / 6.7 | +0.014 / 8.7 |
+
+- **The safety layer alone** raised quality gain for all 17
+  gate-passing checkpoints and return for 11. It also lifts the
+  baselines a lot: a random policy with the safety layer (+0.054)
+  roughly matches raw R12_4 (+0.057). With the safety layer on both,
+  R12_4 still leads (+0.085 vs +0.054; return 25.2 vs 18.0). Much of
+  the simulated benefit comes from the safety rules, not from the
+  learned policy alone.
+- **Both layers with the original de-escalation rule did worse**:
+  lower quality gain for 13 of 17 checkpoints and lower return for 16.
+  The de-escalation rule changed 23–69% of actions; for R12_4, 1,539 of
+  1,550 of its overrides (60 episodes) happened at the easiest level,
+  where a decrease changes nothing (`deesc_check.py`). The backend
+  behaved the same way at its easiest level, so this was a defect in
+  the rule. It is fixed in 0.2.1, with three new tests.
+- **With the fixed rule** the pedagogical layer changes 3–10% of
+  actions. Both layers together raise quality gain over the raw network
+  for 15 of 17 checkpoints and return for 15, match the safety layer
+  alone on mean quality gain (−0.004 vs −0.002) and raise return for
+  all 17.
+
+Caveats: the tutor simulator has no letters, so each difficulty level
+stands in for one exercise, and the rule was changed after its effect
+was seen. These results show that the defect is fixed, not that the
+pedagogical layer improves learning.
 
 ---
 
@@ -347,9 +415,10 @@ mv double_dqn.json double_dqn.R12_4.json.bak
 
 ### To try a different Phase 5 checkpoint
 
-If you have access to the original training project's `exports/`
-folder, copy any of the 17 gate-passing checkpoints over
-`double_dqn.pt`. The strongest alternatives are:
+Copy any of the 17 gate-passing checkpoints from
+`childstart_rl/exports/` over `double_dqn.pt`
+(`childstart_rl/outputs/childstart/deploy_candidates.csv` lists which
+ones passed). The strongest alternatives are:
 
 | File | Run | quality_gain | return | note |
 |---|---|---:|---:|---|
@@ -359,7 +428,7 @@ folder, copy any of the 17 gate-passing checkpoints over
 
 ```bash
 # Example: switch to R12_7
-cp /path/to/training/exports/childstart_R12_7_best.pt \
+cp childstart_rl/exports/childstart_R12_7_best.pt \
    source/dysgraphia_rl/checkpoints/double_dqn.pt
 # Update double_dqn.json with the new SHA-256, source_run, and eval results.
 # Restart the backend.
@@ -393,7 +462,8 @@ behaviours the user asked for, without retraining:
   to `DECREASE_DIFFICULTY` after 4 failed attempts at the same
   Level 4 letter. The learner drops one level (e.g., from Level 4
   `letter_lower_a` to Level 3 `letter_lower_e`) where they can
-  succeed and rebuild confidence.
+  succeed and rebuild confidence. Since 0.2.1 it does not fire at the
+  lowest level of a track, where there is no easier exercise.
 
 - **"After break + good score, don't stay there, move onto the
   next letter"**: the post-break progression rule overrides to
@@ -469,10 +539,10 @@ benefit to real children.
 
 ## Per-child data — not included, not used
 
-This integrated project does NOT include any per-child data. The
-training project's `data/state12_table.csv` and
-`data/state12_table_contexts.csv` (per-child restricted) are not in
-this zip and were not used in the integration. The backend's
+This repository does NOT include any per-child data. The training
+project's `data/state12_table.csv` and
+`data/state12_table_contexts.csv` (per-child, restricted) are not in
+`childstart_rl/` and were not used in the integration. The backend's
 `data/` folder is the SQLite attempt-log database, which is created
 on first run and contains only the sessions you create.
 
@@ -484,8 +554,10 @@ safe to share.
 
 ## Citation / provenance
 
-- **Training project**: `dysgraphia_childstart_rl` (Phase 5 locked
-  protocol, `configs/phase5.yaml` v1).
+- **Training project**: `childstart_rl/` in this repository, originally
+  `dysgraphia_childstart_rl` (Phase 5 locked protocol,
+  `childstart_rl/configs/phase5.yaml` v1).
+- **Byte-identical export**: `childstart_rl/exports/childstart_R12_4_best.pt`.
 - **Training run**: `R12_4` (arm R12, seed 4, best validation score
   0.2209 at step 140553).
 - **Training-pipeline gate**: passed (no failures, low_fatigue_break_rate 0.15).
