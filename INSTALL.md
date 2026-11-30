@@ -79,18 +79,64 @@ handwriting scorer gives a high score. Expected output ends with
 
 ### 4. Flutter app
 
-From `source/tablet_app/`:
+From `source/tablet_app/` (Flutter 3.27 or later; verified with Flutter 3.47.9 / Dart 3.13.7):
 
 ```bash
 flutter pub get
+```
+
+```bash
+flutter analyze
+```
+
+```bash
+flutter test
+```
+
+Run it against the backend from step 1. The default backend address is `http://127.0.0.1:8000`.
+
+```bash
 flutter run
 ```
 
-Point the app at `http://127.0.0.1:8000` (the default). The learner-facing
-UI shows child-friendly feedback only — internal policy labels
-(`rule_based_fallback`, `decision_source`, etc.) are hidden by design
-(audit-driven change). The supervisor-facing `PolicyStatusCard` (collapsed
-by default on the dashboard) shows the audit detail.
+For a tablet on the same network, or the Android emulator (`http://10.0.2.2:8000`), pass the backend address:
+
+```bash
+flutter run --dart-define=BACKEND_URL=http://<backend-host-ip>:8000
+```
+
+The project includes `android/` and `web/` folders (generated with `flutter create --platforms=android,web .`, then edited as described below).
+
+**Android, as configured.** Checked by `test/platform_config_test.dart`; **not built or run on a device here** (no Android SDK was available), so treat the first device build as unverified.
+
+- `INTERNET` permission is in the main manifest, so release builds can reach the server.
+- Plain `http://` is allowed in **debug builds only** (`android/app/src/debug/res/xml/network_security_config.xml`). A release build needs an `https://` server address.
+- App name "Dysgraphia Tutor", original launcher icon (`tool/make_icons.py`), both orientations following the device's rotation setting.
+
+```bash
+flutter build apk --debug --dart-define=BACKEND_URL=http://<backend-host-ip>:8000
+```
+
+**On-device smoke test** (needs a device or emulator; the same journey runs in `flutter test` as `test/smoke_flow_test.dart`):
+
+```bash
+flutter test integration_test/smoke_test.dart
+```
+
+**Guided demo, no server needed.** On the home screen, scroll down and choose "For evaluators: guided demo (synthetic data)". It plays Home, letter, trace, result and Tutor insights by itself, under a permanent "Demo, synthetic data" bar. Scores and decisions in the demo are scripted, not computed; nothing reaches a server or the learner record (`test/demo_mode_test.dart`).
+
+What you will see:
+
+- **Home:** what the product does and the Child ID field (a pseudonymous code such as `P-0042`, never a name). After some practice it shows "Welcome back" with this run's real activity.
+- **Choose an exercise:** the "Next letter" card, the alphabet with mastery states, words and shapes.
+- **Letter page:** stroke-order demonstration, "Show me how", then Trace or Write it on my own.
+- **Handwriting Practice:** the writing instrument. After Submit the feedback card shows the backend's score, what went well, what to work on and the next step.
+- **Progress / My progress / session summary:** real counts and scores only.
+- **Tutor insights (for adults):** from the home screen link or the "For the adult" card. It shows the live policy, the behavioural gate result and how each decision was made.
+
+The learner-facing UI shows child-friendly feedback only. Internal policy labels (`rule_based_fallback`, `decision_source`, etc.) are hidden from the learner by design and appear only on the adult surfaces (`PolicyStatusCard` and Tutor insights).
+
+See `UI_TRANSFORMATION_REPORT.md` for what changed and how it was verified, and `source/docs/DESIGN_SYSTEM.md` for the design system.
 
 ---
 
@@ -104,7 +150,8 @@ by default on the dashboard) shows the audit detail.
 | `source/README.md`                                     | original project README                              |
 | `source/docs/`                                         | original project docs                                 |
 | `source/backend/`                                      | patched FastAPI backend                               |
-| `source/tablet_app/`                                    | patched Flutter app                                   |
+| `source/tablet_app/`                                    | Flutter app (redesigned; see `UI_TRANSFORMATION_REPORT.md`) |
+| `UI_TRANSFORMATION_REPORT.md`, `UI_TRANSFORMATION_EVIDENCE/` | redesign report, screenshots and test logs      |
 | `source/dysgraphia_rl/`                                | RL package                                            |
 | `source/dysgraphia_rl/checkpoints/double_dqn.pt`       | **the new R12_4 DQN checkpoint**                     |
 | `source/dysgraphia_rl/checkpoints/double_dqn.json`     | manifest (source run, SHA-256, eval results)          |

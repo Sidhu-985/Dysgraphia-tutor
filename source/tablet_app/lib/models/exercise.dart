@@ -45,14 +45,15 @@ class WritingLines {
     if (a is! num || x is! num || b is! num) return null;
     final dv = d is num && d.toDouble().isFinite && d.toDouble() > b.toDouble() ? d.toDouble() : null;
     final lines = WritingLines(ascender: a.toDouble(), xHeight: x.toDouble(), baseline: b.toDouble(), descender: dv);
-    final ok = [lines.ascender, lines.xHeight, lines.baseline].every((v) => v.isFinite) &&
+    final ok =
+        [lines.ascender, lines.xHeight, lines.baseline].every((v) => v.isFinite) &&
         lines.ascender < lines.xHeight &&
         lines.xHeight < lines.baseline;
     return ok ? lines : null;
   }
 
   /// Every line to draw, top to bottom.
-  List<double> get all => [ascender, xHeight, baseline, if (descender != null) descender!];
+  List<double> get all => [ascender, xHeight, baseline, ?descender];
 
   /// The lowest line used to size the guide (descender when known).
   double get bottom => descender ?? baseline;
@@ -129,8 +130,9 @@ class Exercise {
       target: json['target'] is String ? json['target'] as String : null,
       templateStrokes: _strokes(json['template_strokes']),
       writingLines: WritingLines.tryParse(json['writing_lines']),
-      letterCase:
-          (json['letter_case'] == 'upper' || json['letter_case'] == 'lower') ? json['letter_case'] as String : null,
+      letterCase: (json['letter_case'] == 'upper' || json['letter_case'] == 'lower')
+          ? json['letter_case'] as String
+          : null,
       letterZone: parseLetterZone(json['letter_zone']),
       letterInstruction: json['instruction'] is String ? json['instruction'] as String : null,
     );

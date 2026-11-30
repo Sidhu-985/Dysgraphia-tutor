@@ -16,7 +16,10 @@ class PolicyStatusCard extends StatelessWidget {
   final BackendHealth? health;
   final String? error;
 
-  const PolicyStatusCard({super.key, required this.health, this.error});
+  /// Opens the adult "Tutor insights" screen. The button is hidden when null.
+  final VoidCallback? onOpenInsights;
+
+  const PolicyStatusCard({super.key, required this.health, this.error, this.onOpenInsights});
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +38,13 @@ class PolicyStatusCard extends StatelessWidget {
       icon = error == null ? Icons.hourglass_empty_rounded : Icons.cloud_off_rounded;
       tint = error == null ? AppColors.inkMuted : AppColors.errorInk;
       tintSoft = error == null ? AppColors.bg : AppColors.errorSoft;
+    } else if (h.isDemo) {
+      title = 'Demo: no server, no policy';
+      subtitle = 'Scores and decisions in the demo are scripted. No policy, gate or safety layer is running.';
+      summary = 'Scripted demo. Nothing here was decided by a policy.';
+      icon = Icons.science_outlined;
+      tint = AppColors.warningInk;
+      tintSoft = AppColors.warningSoft;
     } else if (h.learnedPolicyActive) {
       title = 'Decisions: learned policy (Double DQN)';
       subtitle = 'The checkpoint passed the behavioural safety gate. Safety rules are always on.';
@@ -46,7 +56,7 @@ class PolicyStatusCard extends StatelessWidget {
       title = 'Decisions: rule-based fallback';
       subtitle = h.gatePassed == false
           ? 'The learned model did not pass the behavioural safety gate, so transparent rules decide. '
-              'Safety rules are always on.'
+                'Safety rules are always on.'
           : 'The learned model is not in use. Transparent rules decide. Safety rules are always on.';
       summary = h.gatePassed == false
           ? 'Learned model did not pass the safety gate. Safety rules always on.'
@@ -101,17 +111,32 @@ class PolicyStatusCard extends StatelessWidget {
                 if (h != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text('Server mode: ${h.policyMode}', style: detail),
-                  Text('Behavioural gate: ${h.gatePassed == null ? 'not run' : (h.gatePassed! ? 'passed' : 'failed')}',
-                      style: detail),
+                  Text(
+                    'Behavioural gate: ${h.gatePassed == null ? 'not run' : (h.gatePassed! ? 'passed' : 'failed')}',
+                    style: detail,
+                  ),
                   if (h.checkpointSha256 != null)
                     Text(
-                        'Checkpoint SHA-256: ${h.checkpointSha256!.substring(0, h.checkpointSha256!.length.clamp(0, 12))}...',
-                        style: detail),
+                      'Checkpoint SHA-256: ${h.checkpointSha256!.substring(0, h.checkpointSha256!.length.clamp(0, 12))}...',
+                      style: detail,
+                    ),
                   if (reasons.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
                     Text('Reasons reported by the server:', style: detail?.copyWith(fontWeight: FontWeight.w600)),
                     for (final r in reasons) Text('- $r', style: detail?.copyWith(color: AppColors.inkMuted)),
                   ],
+                ],
+                if (onOpenInsights != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('open-insights'),
+                      onPressed: onOpenInsights,
+                      icon: const Icon(Icons.insights_rounded),
+                      label: const Text('Open tutor insights'),
+                    ),
+                  ),
                 ],
               ],
             ),

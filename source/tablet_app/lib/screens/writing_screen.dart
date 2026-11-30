@@ -3,11 +3,13 @@ import 'package:uuid/uuid.dart';
 
 import '../models/exercise.dart';
 import '../models/exercise_instruction.dart';
+import '../models/learner_journal.dart';
 import '../models/stroke_point.dart';
 import '../models/attempt_result.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_components.dart';
+import '../widgets/attempt_replay.dart';
 import '../widgets/handwriting_canvas.dart';
 import '../widgets/exercise_display.dart';
 import '../widgets/session_controls.dart';
@@ -63,6 +65,9 @@ class _WritingScreenState extends State<WritingScreen> {
   List<List<StrokePoint>> _strokes = [];
   bool _isSubmitting = false;
   AttemptResult? _lastResult;
+
+  /// What was on the paper when the last attempt was submitted (display only).
+  AttemptSnapshot? _snapshot;
   String? _errorMessage;
   double _templateScale = 1.0;
   String _mode = 'tracing';
@@ -102,7 +107,7 @@ class _WritingScreenState extends State<WritingScreen> {
         ...?_canvasKey.currentState?.captureMetadata(),
         'retry_index': _retryIndex,
         'completed': true,
-        'client_version': 'tablet_app/0.2.0',
+        'client_version': 'tablet_app/$kAppVersion',
       };
       final result = await widget.api.submitAttempt(
         sessionId: widget.sessionId,
@@ -113,8 +118,27 @@ class _WritingScreenState extends State<WritingScreen> {
       );
       if (!result.duplicateSubmission) widget.onAttemptAccepted?.call(result.exerciseId);
       if (!mounted) return;
+      // Presentation only: remember what the backend reported about this
+      // accepted attempt (home, mastery states, adult view). No effect on
+      // the session or on what is sent.
+      JournalScope.read(context)?.record(childId: widget.childId, exercise: _exercise, mode: _mode, result: result);
+      // A still copy of the submitted ink and where the model sat, for the
+      // result state. Read-only: the canvas and its data are not touched.
+      final meta = _canvasKey.currentState?.captureMetadata();
+      final snapshot = AttemptSnapshot(
+        ink: [
+          for (final s in _strokes) [for (final p in s) Offset(p.x, p.y)],
+        ],
+        canvasSize: Size(
+          (meta?['canvas_width'] as num?)?.toDouble() ?? 0,
+          (meta?['canvas_height'] as num?)?.toDouble() ?? 0,
+        ),
+        exercise: _exercise,
+        templateScale: _templateScale,
+      );
       setState(() {
         _lastResult = result;
+        _snapshot = snapshot;
         _isSubmitting = false;
         _pendingAttemptId = null;
       });
@@ -147,9 +171,9 @@ class _WritingScreenState extends State<WritingScreen> {
 
     if (type == 'break') {
       final seconds = (params['duration_seconds'] as num?)?.toInt() ?? 60;
-      final taken = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => BreakScreen(durationSeconds: seconds)),
-      );
+      final taken = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute<bool>(builder: (_) => BreakScreen(durationSeconds: seconds)));
       if (taken == true) {
         try {
           await widget.api.breakComplete(widget.sessionId);
@@ -161,8 +185,9 @@ class _WritingScreenState extends State<WritingScreen> {
       final seconds = (params['display_seconds'] as num?)?.toInt() ?? 8;
       WidgetsBinding.instance.addPostFrameCallback((_) => _canvasKey.currentState?.showHint(seconds: seconds));
     } else if (type == 'stroke_animation') {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _canvasKey.currentState?.playDemo(reducedMotion: reducedMotion));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _canvasKey.currentState?.playDemo(reducedMotion: reducedMotion),
+      );
     }
     // 'difficulty_adjustment', 'letter_rotation', 'mode_change',
     // 'template_size', 'repeat_exercise' and 'continue' need no special
@@ -173,9 +198,11 @@ class _WritingScreenState extends State<WritingScreen> {
   }
 
   Future<void> _openProgress() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ProgressScreen(api: widget.api, sessionId: widget.sessionId),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProgressScreen(api: widget.api, sessionId: widget.sessionId),
+      ),
+    );
   }
 
   Future<void> _finish() async {
@@ -199,9 +226,11 @@ class _WritingScreenState extends State<WritingScreen> {
     }
     widget.onSessionEnded();
     if (!mounted) return;
-    await Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => CompletionScreen(api: widget.api, sessionId: widget.sessionId),
-    ));
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => CompletionScreen(api: widget.api, sessionId: widget.sessionId, childId: widget.childId),
+      ),
+    );
   }
 
   @override
@@ -218,91 +247,104 @@ class _WritingScreenState extends State<WritingScreen> {
           // White on navy, styled locally (the global TextButton is cobalt,
           // which is unreadable on the navy app bar).
           AppBarActionButton(
-              key: const Key('open-progress'),
-              label: 'Progress',
-              icon: Icons.show_chart_rounded,
-              onPressed: _openProgress,
-              compact: narrow),
+            key: const Key('open-progress'),
+            label: 'Progress',
+            icon: Icons.show_chart_rounded,
+            onPressed: _openProgress,
+            compact: narrow,
+          ),
           const SizedBox(width: AppSpacing.xs),
           AppBarActionButton(
-              key: const Key('finish-session'),
-              label: 'Finish',
-              icon: Icons.flag_rounded,
-              onPressed: _finish,
-              compact: narrow),
+            key: const Key('finish-session'),
+            label: 'Finish',
+            icon: Icons.flag_rounded,
+            // Not while an attempt is being sent: finishing then would end
+            // the session under the request.
+            onPressed: _isSubmitting ? null : _finish,
+            compact: narrow,
+          ),
           const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(builder: (context, c) {
-          final gutter = c.maxWidth < 600 ? AppSpacing.sm + 4 : AppSpacing.md;
-          // Wide landscape tablets: tools beside the canvas, so the writing
-          // area keeps as much height as possible.
-          final landscape = c.maxWidth / c.maxHeight > 1.25;
-          final sideControls = landscape && (c.maxWidth >= 1000 || c.maxHeight < 500);
-          final controls = SessionControls(
-            onClear: () => _canvasKey.currentState?.clear(),
-            onUndo: () => _canvasKey.currentState?.undoLastStroke(),
-            onRetry: () => _canvasKey.currentState?.retry(),
-            onSubmit: _submit,
-            submitEnabled: _lastResult == null,
-            isSubmitting: _isSubmitting,
-            vertical: sideControls,
-          );
-          final writingArea = _WritingArea(
-            canvas: HandwritingCanvas(
-              key: _canvasKey,
-              referenceTemplate: _exercise.referenceTemplate,
-              templateStrokes: _exercise.guideStrokes,
-              writingLines: _exercise.writingLines,
-              semanticLabel: 'Writing area. ${instruction.headline} ${instruction.guidance}',
-              templateScale: _templateScale,
-              mode: _mode,
-              enabled: _lastResult == null && !_isSubmitting,
-              onStrokesChanged: _onStrokesChanged,
-            ),
-            feedback: _lastResult == null ? null : FeedbackOverlay(result: _lastResult!, onDismiss: _applyIntervention),
-            // The instruction is the instrument's header strip, so what to
-            // write and where to write it read as one object.
-            header: ExerciseDisplay(
-              exercise: _exercise,
-              templateScale: _templateScale,
-              mode: _mode,
-              retryIndex: _retryIndex,
-              dense: c.maxHeight < 480,
-              attached: true,
-              trailing: c.maxWidth < 600 ? null : _InkStatus(strokes: _strokes.length),
-            ),
-          );
-          return Padding(
-            padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter),
-            child: Column(
-              children: [
-                if (_errorMessage != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: AppStatusBanner.error(message: _errorMessage!),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final gutter = c.maxWidth < 600 ? AppSpacing.sm + 4 : AppSpacing.md;
+            // Wide landscape tablets: tools beside the canvas, so the writing
+            // area keeps as much height as possible.
+            final landscape = c.maxWidth / c.maxHeight > 1.25;
+            final sideControls = landscape && (c.maxWidth >= 1000 || c.maxHeight < 500);
+            final controls = SessionControls(
+              onClear: () => _canvasKey.currentState?.clear(),
+              onUndo: () => _canvasKey.currentState?.undoLastStroke(),
+              onRetry: () => _canvasKey.currentState?.retry(),
+              onSubmit: _submit,
+              submitEnabled: _lastResult == null,
+              isSubmitting: _isSubmitting,
+              vertical: sideControls,
+            );
+            final writingArea = _WritingArea(
+              canvas: HandwritingCanvas(
+                key: _canvasKey,
+                referenceTemplate: _exercise.referenceTemplate,
+                templateStrokes: _exercise.guideStrokes,
+                writingLines: _exercise.writingLines,
+                semanticLabel: 'Writing area. ${instruction.headline} ${instruction.guidance}',
+                templateScale: _templateScale,
+                mode: _mode,
+                enabled: _lastResult == null && !_isSubmitting,
+                onStrokesChanged: _onStrokesChanged,
+              ),
+              feedback: _lastResult == null
+                  ? null
+                  : FeedbackOverlay(
+                      result: _lastResult!,
+                      onDismiss: _applyIntervention,
+                      attempt: _snapshot,
+                      fill: true,
+                    ),
+              // The instruction is the instrument's header strip, so what to
+              // write and where to write it read as one object.
+              header: ExerciseDisplay(
+                exercise: _exercise,
+                templateScale: _templateScale,
+                mode: _mode,
+                retryIndex: _retryIndex,
+                dense: c.maxHeight < 480,
+                attached: true,
+                trailing: c.maxWidth < 600 ? null : _InkStatus(strokes: _strokes.length),
+              ),
+            );
+            return Padding(
+              padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter),
+              child: Column(
+                children: [
+                  if (_errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: AppStatusBanner.error(message: _errorMessage!),
+                    ),
+                  Expanded(
+                    child: sideControls
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: writingArea),
+                              const SizedBox(width: AppSpacing.md),
+                              SizedBox(
+                                width: c.maxWidth >= 1000 ? 220 : 168,
+                                child: SingleChildScrollView(child: controls),
+                              ),
+                            ],
+                          )
+                        : writingArea,
                   ),
-                Expanded(
-                  child: sideControls
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: writingArea),
-                            const SizedBox(width: AppSpacing.md),
-                            SizedBox(
-                              width: c.maxWidth >= 1000 ? 220 : 168,
-                              child: SingleChildScrollView(child: controls),
-                            ),
-                          ],
-                        )
-                      : writingArea,
-                ),
-                if (!sideControls) ...[const SizedBox(height: AppSpacing.sm + 4), controls],
-              ],
-            ),
-          );
-        }),
+                  if (!sideControls) ...[const SizedBox(height: AppSpacing.sm + 4), controls],
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -331,32 +373,29 @@ class _WritingArea extends StatelessWidget {
         boxShadow: AppShadows.card,
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          header,
-          const Divider(height: 1, thickness: 1, color: AppColors.hairline),
-          Expanded(
-            child: Stack(
+          Positioned.fill(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                header,
+                const Divider(height: 1, thickness: 1, color: AppColors.hairline),
                 // Plain white paper: nothing decorative behind or over the
                 // canvas while the learner writes.
-                Positioned.fill(
-                    child: ColoredBox(key: const Key('writing-surface'), color: AppColors.paper, child: canvas)),
-                if (feedback != null) ...[
-                  // Dim the canvas a little so the feedback reads as the next step.
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: ColoredBox(color: AppColors.navy.withValues(alpha: 0.10)),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Align(alignment: Alignment.bottomCenter, child: feedback!),
-                  ),
-                ],
+                Expanded(
+                  child: ColoredBox(key: const Key('writing-surface'), color: AppColors.paper, child: canvas),
+                ),
               ],
             ),
           ),
+          // After Submit the instrument switches to its result state: the
+          // feedback takes the place of the paper (the canvas is disabled and
+          // stays underneath, untouched, ready for the next attempt).
+          if (feedback != null)
+            Positioned.fill(
+              child: ColoredBox(color: AppColors.paper, child: feedback!),
+            ),
         ],
       ),
     );
@@ -385,14 +424,25 @@ class _InkStatus extends StatelessWidget {
             color: has ? AppColors.primarySoft : AppColors.bg,
             borderRadius: BorderRadius.circular(999),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(has ? Icons.draw_rounded : Icons.touch_app_outlined,
-                size: 18, color: has ? AppColors.primary : AppColors.inkMuted),
-            const SizedBox(width: 6),
-            Text(has ? '$strokes ${strokes == 1 ? 'stroke' : 'strokes'}' : 'Write in the box',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                has ? Icons.draw_rounded : Icons.touch_app_outlined,
+                size: 18,
+                color: has ? AppColors.primary : AppColors.inkMuted,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                has ? '$strokes ${strokes == 1 ? 'stroke' : 'strokes'}' : 'Write in the box',
                 style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600, color: has ? AppColors.ink : AppColors.inkMuted)),
-          ]),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: has ? AppColors.ink : AppColors.inkMuted,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

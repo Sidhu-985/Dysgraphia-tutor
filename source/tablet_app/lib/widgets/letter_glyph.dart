@@ -39,17 +39,21 @@ class LetterGlyph extends StatelessWidget {
     this.weight = 0.085,
   });
 
-  factory LetterGlyph.of(Exercise ex,
-          {Key? key, Color color = AppColors.ink, bool showLines = false, double weight = 0.085}) =>
-      LetterGlyph(
-        key: key,
-        strokes: ex.guideStrokes,
-        lines: ex.writingLines,
-        fallbackText: ex.target ?? '',
-        color: color,
-        showLines: showLines,
-        weight: weight,
-      );
+  factory LetterGlyph.of(
+    Exercise ex, {
+    Key? key,
+    Color color = AppColors.ink,
+    bool showLines = false,
+    double weight = 0.085,
+  }) => LetterGlyph(
+    key: key,
+    strokes: ex.guideStrokes,
+    lines: ex.writingLines,
+    fallbackText: ex.target ?? '',
+    color: color,
+    showLines: showLines,
+    weight: weight,
+  );
 
   bool get _drawable => strokes.isNotEmpty && strokes.every((s) => s.length >= 2);
 
@@ -57,13 +61,13 @@ class LetterGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!_drawable) {
       return FittedBox(
-        child: Text(fallbackText, style: TextStyle(fontSize: 64, fontWeight: FontWeight.w600, color: color)),
+        child: Text(
+          fallbackText,
+          style: TextStyle(fontSize: 64, fontWeight: FontWeight.w600, color: color),
+        ),
       );
     }
-    return CustomPaint(
-      painter: _GlyphPainter(strokes, lines, color, showLines, weight),
-      size: Size.infinite,
-    );
+    return CustomPaint(painter: _GlyphPainter(strokes, lines, color, showLines, weight), size: Size.infinite);
   }
 }
 
@@ -83,8 +87,11 @@ class _GlyphPainter extends CustomPainter {
     final wl = lines;
     // A large templateScale makes the fit hit its "fits the box" clamp, so the
     // shared four-line frame fills the box and every letter keeps its size.
-    final fit = TemplateFit.compute(fitPointsFor(all, wl?.ascender, wl?.baseline, descender: wl?.descender), size,
-        templateScale: 10);
+    final fit = TemplateFit.compute(
+      fitPointsFor(all, wl?.ascender, wl?.baseline, descender: wl?.descender),
+      size,
+      templateScale: 10,
+    );
     final frameH = wl == null ? size.shortestSide : (fit.map([0, wl.bottom]).dy - fit.map([0, wl.ascender]).dy).abs();
     final w = math.max(2.0, frameH * weight);
 

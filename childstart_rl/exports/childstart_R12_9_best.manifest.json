@@ -1,0 +1,7 @@
+{
+ "source_run": "R12_9",
+ "which": "best",
+ "sha256": "e5a32dff286b4cdd5364b3b9a811e12f775342fbfc9f0e4618edc10aa05ba245",
+ "format": "main-project double_dqn_agent.save()",
+ "note": "SIMULATION-trained policy; not validated on real children. Must pass the backend behavioural gate before it makes live decisions."
+}

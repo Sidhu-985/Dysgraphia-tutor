@@ -10,13 +10,21 @@ import '../models/stroke_point.dart';
 /// The ONLY place in the app that talks to the backend. Every ML/RL/
 /// feature-extraction decision happens server-side; this class just
 /// serializes requests and deserializes typed responses.
+/// App version: the single source for the `client_version` sent with each
+/// attempt. Keep equal to `version:` in pubspec.yaml
+/// (`test/canvas_characterization_test.dart` checks this).
+const String kAppVersion = '0.2.0';
+
 class ApiService {
   final String baseUrl;
   final http.Client _client;
   final Duration timeout;
 
   ApiService({required this.baseUrl, http.Client? client, this.timeout = const Duration(seconds: 15)})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
+
+  /// Releases the HTTP client. Call once, from whoever created this service.
+  void close() => _client.close();
 
   Uri _u(String path) => Uri.parse('$baseUrl$path');
   static const _json = {'Content-Type': 'application/json'};
@@ -41,13 +49,17 @@ class ApiService {
   /// the backend unless an ethics approval has been configured there.
   /// `practiceMode` ("tracing" or "free_writing") sets the session's starting
   /// mode; omitted, the backend starts in tracing mode as before.
-  Future<Map<String, dynamic>> startSession(String childId,
-      {String? exerciseId, String dataSource = 'demo', String? practiceMode}) async {
+  Future<Map<String, dynamic>> startSession(
+    String childId, {
+    String? exerciseId,
+    String dataSource = 'demo',
+    String? practiceMode,
+  }) async {
     final resp = await _post('/session/start', {
       'child_id': childId,
-      if (exerciseId != null) 'exercise_id': exerciseId,
+      'exercise_id': ?exerciseId,
       'data_source': dataSource,
-      if (practiceMode != null) 'practice_mode': practiceMode,
+      'practice_mode': ?practiceMode,
     });
     _checkOk(resp);
     return jsonDecode(resp.body) as Map<String, dynamic>;
@@ -89,7 +101,7 @@ class ApiService {
       'exercise_id': exerciseId,
       'attempt_id': attemptId,
       'points': points.map((p) => p.toJson()).toList(),
-      if (capture != null) 'capture': capture,
+      'capture': ?capture,
     });
     _checkOk(resp);
     return AttemptResult.fromJson(jsonDecode(resp.body) as Map<String, dynamic>);

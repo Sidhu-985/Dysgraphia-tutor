@@ -1,0 +1,35 @@
+# Phase 2 - profile generator. Pre-registered in docs/PREREG_phase2_generator.md
+seed: 20261109
+paths:
+  phase1_dir: outputs/phase1
+  out_dir: outputs/phase2
+cognitive_composites:            # ASSUMPTION A-LAT: test content -> latent proxy (Codebook.xlsx); unit-weight mean of age-referenced z
+  VS: [rcft_task001_sum_hs, rcft_task002_sum_hs, bach_vda_sum_hs, bach_vdb_sum_hs]
+  PH: [bach_pa_d_sum_hs, bach_ps_b_sum_hs, bach_pm_a_sum_hs, bach_pm_b_sum_hs, bach_pm_c_sum_hs, bach_pm_d_sum_hs, wj_voc_sum_hs]
+  AT: [wj_va_sum_hs, wj_ns_sum_hs]
+min_component_fraction: 0.5
+normalization: {age_poly_degree: 1, sd_model: constant, winsor_z: 5.0, logit_eps: 0.001, transforms: {}}
+age_jitter_sd: 0.25
+age_bounds: [8.0, 12.0]
+cv: {folds: 5, repeats: 2}
+grids:
+  gmm_k: [1, 2, 3]
+  gmm_cov: [full, diag]
+  gmm_reg_covar: 0.05
+  copula_shrink: [0.0, 0.1, 0.2, 0.35, 0.5]
+  copula_bw_factor: [0.7, 1.0, 1.5]
+vae: {hidden: 32, latent: 5, epochs: 1500, lr: 0.003, beta: 1.0}
+n_synthetic: 4000
+validation:
+  c2st_repeats: 20
+  c2st_perm: 200
+  marginal_smd: 0.25
+  sd_ratio: [0.75, 1.33]
+  corr_ratio: 1.10
+  c2st_auc: 0.60
+  c2st_positive_control: 0.65
+  tstr_margin: 0.05
+  nn_quantile: 0.05
+  nn_flag_fraction: 0.10
+  coverage_target: 0.90
+  coverage_quantile: 0.95

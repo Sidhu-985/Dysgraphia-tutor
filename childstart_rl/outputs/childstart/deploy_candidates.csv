@@ -1,0 +1,31 @@
+run,arm,seed,best_val_score,best_val_steps,gate_passed,gate_failures,low_fatigue_break_rate
+A_0,A,0,0.2059,70165,True,,0.04
+A_1,A,1,0.2084,30062,True,,0.056666666666666664
+A_2,A,2,0.2198,10230,True,,0.07
+A_3,A,3,0.2176,60052,True,,0.11
+A_4,A,4,0.2069,140411,True,,0.06
+A_5,A,5,0.2125,30217,False,"G3: SWITCH_TO_FREE_WRITING_MODE for a struggling, frustrated writer",0.05
+A_6,A,6,0.2132,70217,True,,0.08666666666666667
+A_7,A,7,0.2235,80591,True,,0.18666666666666668
+A_8,A,8,0.2153,60279,True,,0.04666666666666667
+A_9,A,9,0.224,80336,True,,0.16666666666666666
+R12_0,R12,0,0.2133,100128,False,"G6 (G1_fresh_good_writer_deployed): DECREASE_DIFFICULTY for a fresh, clean writer",0.14333333333333334
+R12_1,R12,1,0.2097,40462,True,,0.12333333333333334
+R12_2,R12,2,0.2195,80607,False,"G3: SWITCH_TO_FREE_WRITING_MODE for a struggling, frustrated writer",0.1
+R12_3,R12,3,0.2098,110416,True,,0.18666666666666668
+R12_4,R12,4,0.2209,140553,True,,0.15
+R12_5,R12,5,0.2201,40060,False,G4: SUGGEST_BREAK in 31% of low-fatigue states (limit 25%),0.31333333333333335
+R12_6,R12,6,0.2147,120374,False,"G3: SWITCH_TO_FREE_WRITING_MODE for a struggling, frustrated writer",0.08333333333333333
+R12_7,R12,7,0.2188,90059,True,,0.23
+R12_8,R12,8,0.2181,40639,True,,0.17666666666666667
+R12_9,R12,9,0.2125,50043,True,,0.16333333333333333
+R12E_0,R12E,0,0.2102,50554,True,,0.23
+R12E_1,R12E,1,0.2064,90525,False,G4: SUGGEST_BREAK in 25% of low-fatigue states (limit 25%),0.25
+R12E_2,R12E,2,0.2155,70382,False,G4: SUGGEST_BREAK in 45% of low-fatigue states (limit 25%),0.44666666666666666
+R12E_3,R12E,3,0.2073,100481,False,"G6 (G1_fresh_good_writer): DECREASE_DIFFICULTY for a fresh, clean writer | G4: SUGGEST_BREAK in 46% of low-fatigue states (limit 25%)",0.46
+R12E_4,R12E,4,0.215,20285,False,G4: SUGGEST_BREAK in 28% of low-fatigue states (limit 25%),0.27666666666666667
+R12E_5,R12E,5,0.2116,30489,True,,0.15666666666666668
+R12E_6,R12E,6,0.2084,150278,False,G4: SUGGEST_BREAK in 27% of low-fatigue states (limit 25%),0.27
+R12E_7,R12E,7,0.2073,140360,False,"G3: SWITCH_TO_FREE_WRITING_MODE for a struggling, frustrated writer | G4: SUGGEST_BREAK in 36% of low-fatigue states (limit 25%)",0.36
+R12E_8,R12E,8,0.2137,120230,False,G4: SUGGEST_BREAK in 27% of low-fatigue states (limit 25%),0.27
+R12E_9,R12E,9,0.203,80146,False,G4: SUGGEST_BREAK in 45% of low-fatigue states (limit 25%),0.4533333333333333

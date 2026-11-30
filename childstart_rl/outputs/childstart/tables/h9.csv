@@ -1,0 +1,2 @@
+hypothesis,n_runs_per_arm,mean_A,mean_R12,diff,ci_lo,ci_hi,hedges_g,p_exact_one_sided,MDE,supported
+H9: R12 > A on held-out children (T2_s12),10,0.17758802,0.1876595,0.010071486,-0.005397547967731953,0.025256777182221413,0.5213049650192261,0.12372534722089767,0.021710560337102443,False

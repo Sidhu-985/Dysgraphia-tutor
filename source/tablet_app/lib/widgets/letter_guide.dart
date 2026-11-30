@@ -9,10 +9,10 @@ import 'template_geometry.dart';
 /// Colours used to tell the strokes of one letter apart (stroke 1, 2, 3, 4).
 /// Each has at least 3:1 contrast on the paper colour for graphics.
 const List<Color> kStrokeColors = [
-  Color(0xFF1E6F68), // teal
-  Color(0xFF6E5BA8), // lavender
-  Color(0xFFB4532A), // terracotta
-  Color(0xFF2F6CA8), // blue
+  Color(0xFF0D746B), // deep teal
+  Color(0xFF5158C4), // deep indigo
+  Color(0xFFB5622E), // warm amber-brown
+  Color(0xFF4169E1), // royal blue
 ];
 
 /// The teaching view of a letter: four-line paper, the guide strokes in
@@ -41,20 +41,20 @@ class LetterGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        image: true,
-        label: semanticLabel,
-        child: CustomPaint(
-          painter: LetterGuidePainter(
-            strokes: strokes,
-            lines: lines,
-            showNumbers: showNumbers,
-            showArrows: showArrows,
-            progress: progress,
-            templateScale: templateScale,
-          ),
-          size: Size.infinite,
-        ),
-      );
+    image: true,
+    label: semanticLabel,
+    child: CustomPaint(
+      painter: LetterGuidePainter(
+        strokes: strokes,
+        lines: lines,
+        showNumbers: showNumbers,
+        showArrows: showArrows,
+        progress: progress,
+        templateScale: templateScale,
+      ),
+      size: Size.infinite,
+    ),
+  );
 }
 
 class LetterGuidePainter extends CustomPainter {
@@ -80,8 +80,11 @@ class LetterGuidePainter extends CustomPainter {
     final all = [for (final s in valid) ...s];
     if (all.length < 2 || size.isEmpty) return;
     final wl = lines;
-    final fit = TemplateFit.compute(fitPointsFor(all, wl?.ascender, wl?.baseline, descender: wl?.descender), size,
-        templateScale: templateScale);
+    final fit = TemplateFit.compute(
+      fitPointsFor(all, wl?.ascender, wl?.baseline, descender: wl?.descender),
+      size,
+      templateScale: templateScale,
+    );
 
     if (wl != null) _paintLines(canvas, size, fit, all.first[0], wl);
 
@@ -104,15 +107,21 @@ class LetterGuidePainter extends CustomPainter {
           path.lineTo(p.dx, p.dy);
         }
         canvas.drawPath(
-            path,
-            Paint()
-              ..color = color.withAlpha(progress == null ? 200 : 235)
-              ..strokeWidth = width
-              ..style = PaintingStyle.stroke
-              ..strokeCap = StrokeCap.round
-              ..strokeJoin = StrokeJoin.round);
+          path,
+          Paint()
+            ..color = color.withAlpha(progress == null ? 200 : 235)
+            ..strokeWidth = width
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
       }
       if (showArrows && frac >= 1.0 && w.length > width * 4) _paintArrows(canvas, w, color, width);
+      // Pen nib leading the stroke that is being drawn (demonstration only).
+      if (progress != null && frac < 1.0 && pts.isNotEmpty) {
+        canvas.drawCircle(pts.last, width * 0.95, Paint()..color = Colors.white);
+        canvas.drawCircle(pts.last, width * 0.62, Paint()..color = AppColors.ink);
+      }
     }
     if (showNumbers) {
       final r = math.max(13.0, width * 1.3);
@@ -139,11 +148,12 @@ class LetterGuidePainter extends CustomPainter {
       ..strokeWidth = 2.5;
     canvas.drawLine(Offset(pad, y(wl.ascender)), Offset(size.width - pad, y(wl.ascender)), solid);
     canvas.drawLine(
-        Offset(pad, y(wl.baseline)),
-        Offset(size.width - pad, y(wl.baseline)),
-        Paint()
-          ..color = AppColors.lavender.withAlpha(170)
-          ..strokeWidth = 3.5);
+      Offset(pad, y(wl.baseline)),
+      Offset(size.width - pad, y(wl.baseline)),
+      Paint()
+        ..color = AppColors.lavender.withAlpha(170)
+        ..strokeWidth = 3.5,
+    );
     final dash = Paint()
       ..color = AppColors.lavender.withAlpha(120)
       ..strokeWidth = 2;
@@ -152,11 +162,12 @@ class LetterGuidePainter extends CustomPainter {
     }
     if (wl.descender != null) {
       canvas.drawLine(
-          Offset(pad, y(wl.descender!)),
-          Offset(size.width - pad, y(wl.descender!)),
-          Paint()
-            ..color = AppColors.lavender.withAlpha(80)
-            ..strokeWidth = 2);
+        Offset(pad, y(wl.descender!)),
+        Offset(size.width - pad, y(wl.descender!)),
+        Paint()
+          ..color = AppColors.lavender.withAlpha(80)
+          ..strokeWidth = 2,
+      );
     }
   }
 
@@ -182,7 +193,9 @@ class LetterGuidePainter extends CustomPainter {
     canvas.drawCircle(at, r, Paint()..color = AppColors.startDot);
     final tp = TextPainter(
       text: TextSpan(
-          text: '$number', style: TextStyle(color: Colors.white, fontSize: r * 1.15, fontWeight: FontWeight.w800)),
+        text: '$number',
+        style: TextStyle(color: Colors.white, fontSize: r * 1.15, fontWeight: FontWeight.w800),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));

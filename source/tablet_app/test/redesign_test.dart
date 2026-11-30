@@ -39,33 +39,32 @@ Map<String, dynamic> _attempt({
   bool overridden = false,
   String next = 'letter_upper_a',
   String mode = 'tracing',
-}) =>
-    {
-      'session_id': 's',
-      'attempt_id': 'a',
-      'exercise_id': 'letter_upper_a',
-      'quality_score': 0.64,
-      'static_features': <String, dynamic>{},
-      'dynamic_features': <String, dynamic>{},
-      'state_vector': List<double>.filled(12, 0.5),
-      'safety': {
-        'raw_action_id': 9,
-        'raw_action_name': 'CONTINUE_NO_CHANGE',
-        'safe_action_id': 9,
-        'safe_action_name': 'CONTINUE_NO_CHANGE',
-        'overridden': overridden,
-        'reasons': <String>[],
-      },
-      'intervention': {'action_id': 2, 'action_name': 'X', 'type': type, 'message': message, 'params': {}},
-      'reward': 0.0,
-      'reward_components': <String, dynamic>{},
-      'next_exercise': _exJson(next),
-      'session_summary': <String, dynamic>{},
-      'presentation': {'difficulty_level': 1, 'template_scale': 1.0, 'mode': mode},
-      if (source != null) 'decision_source': source,
-      if (source != null) 'policy_mode': 'rule_based_fallback',
-      'safety_overridden': overridden,
-    };
+}) => {
+  'session_id': 's',
+  'attempt_id': 'a',
+  'exercise_id': 'letter_upper_a',
+  'quality_score': 0.64,
+  'static_features': <String, dynamic>{},
+  'dynamic_features': <String, dynamic>{},
+  'state_vector': List<double>.filled(12, 0.5),
+  'safety': {
+    'raw_action_id': 9,
+    'raw_action_name': 'CONTINUE_NO_CHANGE',
+    'safe_action_id': 9,
+    'safe_action_name': 'CONTINUE_NO_CHANGE',
+    'overridden': overridden,
+    'reasons': <String>[],
+  },
+  'intervention': {'action_id': 2, 'action_name': 'X', 'type': type, 'message': message, 'params': <String, dynamic>{}},
+  'reward': 0.0,
+  'reward_components': <String, dynamic>{},
+  'next_exercise': _exJson(next),
+  'session_summary': <String, dynamic>{},
+  'presentation': {'difficulty_level': 1, 'template_scale': 1.0, 'mode': mode},
+  'decision_source': ?source,
+  if (source != null) 'policy_mode': 'rule_based_fallback',
+  'safety_overridden': overridden,
+};
 
 void _size(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -114,7 +113,7 @@ void main() {
         AppColors.gradientSky,
         AppColors.gradientBlue,
         AppColors.gradientTeal,
-        AppColors.gradientGreen
+        AppColors.gradientGreen,
       ]) {
         // the lighter of the two scrim ends (alpha 0.55) is the worst case
         final blended = Color.alphaBlend(AppColors.navy.withValues(alpha: 0.55), stop);
@@ -129,13 +128,17 @@ void main() {
 
     testWidgets('AppMotion.duration is zero when the platform disables animations', (tester) async {
       late Duration d;
-      await tester.pumpWidget(MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
-        child: Builder(builder: (ctx) {
-          d = AppMotion.duration(ctx, AppMotion.slow);
-          return const SizedBox();
-        }),
-      ));
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Builder(
+            builder: (ctx) {
+              d = AppMotion.duration(ctx, AppMotion.slow);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
       expect(d, Duration.zero);
     });
 
@@ -150,23 +153,31 @@ void main() {
       _size(tester, const Size(1280, 900));
       final api = ApiService(
         baseUrl: 'http://fake',
-        client: MockClient((req) async => req.url.path == '/exercises'
-            ? http.Response(_fixture(), 200)
-            : http.Response(
-                jsonEncode({
-                  'status': 'ok',
-                  'policy': {'policy_mode': 'rule_based_fallback'}
-                }),
-                200)),
+        client: MockClient(
+          (req) async => req.url.path == '/exercises'
+              ? http.Response(_fixture(), 200)
+              : http.Response(
+                  jsonEncode({
+                    'status': 'ok',
+                    'policy': {'policy_mode': 'rule_based_fallback'},
+                  }),
+                  200,
+                ),
+        ),
       );
-      await tester
-          .pumpWidget(MaterialApp(theme: buildAppTheme(), home: ExerciseSelectionScreen(api: api, childId: 'P-0042')));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: ExerciseSelectionScreen(api: api, childId: 'P-0042'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('letter-tile-a-lower')));
       await tester.pumpAndSettle();
 
-      final switchText =
-          tester.widget<Text>(find.descendant(of: find.byKey(const Key('switch-case')), matching: find.text('a / A')));
+      final switchText = tester.widget<Text>(
+        find.descendant(of: find.byKey(const Key('switch-case')), matching: find.text('a / A')),
+      );
       expect(switchText.style!.color, Colors.white);
       final switchStyle = tester.widget<OutlinedButton>(find.byKey(const Key('switch-case'))).style!;
       expect(switchStyle.foregroundColor!.resolve({}), Colors.white);
@@ -181,8 +192,12 @@ void main() {
   });
 
   group('writing screen', () {
-    Future<(List<Map<String, dynamic>>, ApiService)> pumpWriting(WidgetTester tester, Size size,
-        {String mode = 'tracing', Map<String, dynamic>? response}) async {
+    Future<(List<Map<String, dynamic>>, ApiService)> pumpWriting(
+      WidgetTester tester,
+      Size size, {
+      String mode = 'tracing',
+      Map<String, dynamic>? response,
+    }) async {
       _size(tester, size);
       final sent = <Map<String, dynamic>>[];
       final api = ApiService(
@@ -192,17 +207,19 @@ void main() {
           return http.Response(jsonEncode(response ?? _attempt()), 200);
         }),
       );
-      await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
-        home: WritingScreen(
-          api: api,
-          sessionId: 's',
-          childId: 'P-1',
-          initialExercise: Exercise.fromJson(_exJson('letter_upper_a')),
-          initialMode: mode,
-          onSessionEnded: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: WritingScreen(
+            api: api,
+            sessionId: 's',
+            childId: 'P-1',
+            initialExercise: Exercise.fromJson(_exJson('letter_upper_a')),
+            initialMode: mode,
+            onSessionEnded: () {},
+          ),
         ),
-      ));
+      );
       await tester.pump();
       return (sent, api);
     }
@@ -226,14 +243,17 @@ void main() {
       await pumpWriting(tester, const Size(1280, 800));
       final controls = tester.widget<SessionControls>(find.byType(SessionControls));
       expect(controls.vertical, isTrue);
-      expect(tester.getRect(find.byType(SessionControls)).left,
-          greaterThan(tester.getRect(find.byType(HandwritingCanvas)).right));
+      expect(
+        tester.getRect(find.byType(SessionControls)).left,
+        greaterThan(tester.getRect(find.byType(HandwritingCanvas)).right),
+      );
     });
 
     testWidgets('app-bar actions are white on navy (not the cobalt default)', (tester) async {
       await pumpWriting(tester, const Size(1280, 800));
       final btn = tester.widget<TextButton>(
-          find.descendant(of: find.byKey(const Key('finish-session')), matching: find.byType(TextButton)));
+        find.descendant(of: find.byKey(const Key('finish-session')), matching: find.byType(TextButton)),
+      );
       expect(btn.style!.foregroundColor!.resolve({}), Colors.white);
       await pumpWriting(tester, const Size(360, 640));
       expect(find.byTooltip('Finish'), findsOneWidget, reason: 'icon-only on phones, still labelled');
@@ -275,8 +295,11 @@ void main() {
     });
 
     testWidgets('canvas is disabled while feedback is shown and the feedback fits a phone', (tester) async {
-      await pumpWriting(tester, const Size(360, 640),
-          response: _attempt(type: 'hint', message: 'Start at the green dot and follow the arrows.'));
+      await pumpWriting(
+        tester,
+        const Size(360, 640),
+        response: _attempt(type: 'hint', message: 'Start at the green dot and follow the arrows.'),
+      );
       final o = tester.getTopLeft(find.byType(HandwritingCanvas));
       final g = await tester.startGesture(o + const Offset(40, 40));
       await g.moveTo(o + const Offset(60, 50), timeStamp: const Duration(milliseconds: 10));
@@ -295,9 +318,14 @@ void main() {
 
   group('feedback card is truthful', () {
     Future<void> pump(WidgetTester tester, Map<String, dynamic> json) async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: buildAppTheme(),
-          home: Scaffold(body: FeedbackOverlay(result: AttemptResult.fromJson(json), onDismiss: () {}))));
+          home: Scaffold(
+            body: FeedbackOverlay(result: AttemptResult.fromJson(json), onDismiss: () {}),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -307,10 +335,16 @@ void main() {
       // feedback card. They remain available in the API response for
       // developer/audit use and in the supervisor-facing PolicyStatusCard.
       await pump(tester, _attempt());
-      expect(find.byKey(const Key('decision-source')), findsNothing,
-          reason: 'internal decision labels must not appear on the learner-facing card');
-      expect(find.textContaining('rule-based fallback'), findsNothing,
-          reason: 'internal labels must not be exposed to the learner');
+      expect(
+        find.byKey(const Key('decision-source')),
+        findsNothing,
+        reason: 'internal decision labels must not appear on the learner-facing card',
+      );
+      expect(
+        find.textContaining('rule-based fallback'),
+        findsNothing,
+        reason: 'internal labels must not be exposed to the learner',
+      );
       expect(find.textContaining('Double DQN'), findsNothing);
       expect(find.textContaining('DQN'), findsNothing);
     });
@@ -330,8 +364,10 @@ void main() {
     });
 
     testWidgets('the backend message is shown verbatim with the next exercise it sent', (tester) async {
-      await pump(tester,
-          _attempt(type: 'difficulty_adjustment', message: 'Great work!', next: 'word_sun', mode: 'free_writing'));
+      await pump(
+        tester,
+        _attempt(type: 'difficulty_adjustment', message: 'Great work!', next: 'word_sun', mode: 'free_writing'),
+      );
       expect(find.text('Great work!'), findsOneWidget);
       expect(find.text('Up next: Word SUN, on your own.'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
@@ -358,10 +394,12 @@ void main() {
     }
 
     testWidgets('reduced motion: static circle, no breathing prompts', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
-        home: const MediaQuery(data: MediaQueryData(disableAnimations: true), child: BreakScreen(durationSeconds: 5)),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: const MediaQuery(data: MediaQueryData(disableAnimations: true), child: BreakScreen(durationSeconds: 5)),
+        ),
+      );
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Breathe in'), findsNothing);
       expect(find.text('Breathe out'), findsNothing);
@@ -388,10 +426,16 @@ void main() {
                     'break_count': 1,
                     'ended': true,
                   }),
-                  200);
+                  200,
+                );
         }),
       );
-      await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: CompletionScreen(api: api, sessionId: 's')));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: CompletionScreen(api: api, sessionId: 's'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Try again'), findsOneWidget);
       fail = false;
@@ -418,19 +462,33 @@ void main() {
       _size(tester, const Size(360, 640));
       final api = ApiService(
         baseUrl: 'http://fake',
-        client: MockClient((req) async => req.url.path == '/exercises'
-            ? http.Response(_fixture(), 200)
-            : http.Response(
-                jsonEncode({
-                  'status': 'ok',
-                  'policy': {'policy_mode': 'rule_based_fallback'}
-                }),
-                200)),
+        client: MockClient(
+          (req) async => req.url.path == '/exercises'
+              ? http.Response(_fixture(), 200)
+              : http.Response(
+                  jsonEncode({
+                    'status': 'ok',
+                    'policy': {'policy_mode': 'rule_based_fallback'},
+                  }),
+                  200,
+                ),
+        ),
       );
-      await tester
-          .pumpWidget(MaterialApp(theme: buildAppTheme(), home: ExerciseSelectionScreen(api: api, childId: 'P-0042')));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: ExerciseSelectionScreen(api: api, childId: 'P-0042'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      // The adult card sits in the "For adults" section at the end of the
+      // page: scroll to it (test mechanics only).
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('policy-status')),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.ensureVisible(find.byKey(const Key('policy-status')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('policy-status')));

@@ -34,16 +34,18 @@ List<Exercise> _catalogue() =>
     (jsonDecode(_fixture()) as List<dynamic>).map((e) => Exercise.fromJson(e as Map<String, dynamic>)).toList();
 
 Map<String, dynamic> _health({String mode = 'rule_based_fallback', bool dqn = false, bool? gate = false}) => {
-      'status': 'ok',
-      'policy': {
-        'policy_mode': mode,
-        'dqn_making_decisions': dqn,
-        'behavioral_gate_passed': gate,
-        'behavioral_gate_failures': gate == false ? ['G4: requests SUGGEST_BREAK in 34% of low-fatigue states'] : [],
-        'fallback_reasons': gate == false ? ['G4: requests SUGGEST_BREAK in 34% of low-fatigue states'] : [],
-        'checkpoint_sha256': '7b17f6f3e1a2c3e98e4e4153d792b1db9ccd219146f01ead3e0fc4b7f59a0c43',
-      },
-    };
+  'status': 'ok',
+  'policy': {
+    'policy_mode': mode,
+    'dqn_making_decisions': dqn,
+    'behavioral_gate_passed': gate,
+    'behavioral_gate_failures': gate == false
+        ? ['G4: requests SUGGEST_BREAK in 34% of low-fatigue states']
+        : <String>[],
+    'fallback_reasons': gate == false ? ['G4: requests SUGGEST_BREAK in 34% of low-fatigue states'] : <String>[],
+    'checkpoint_sha256': '7b17f6f3e1a2c3e98e4e4153d792b1db9ccd219146f01ead3e0fc4b7f59a0c43',
+  },
+};
 
 /// Fake backend: /exercises from the real fixture, /health as given,
 /// /session/start echoes the requested exercise and practice mode.
@@ -55,30 +57,31 @@ class _FakeBackend {
   _FakeBackend({Map<String, dynamic>? health, this.failExercises = false}) : health = health ?? _health();
 
   ApiService api() => ApiService(
-        baseUrl: 'http://fake',
-        client: MockClient((req) async {
-          if (req.url.path == '/exercises') {
-            return failExercises ? http.Response('boom', 500) : http.Response(_fixture(), 200);
-          }
-          if (req.url.path == '/health') return http.Response(jsonEncode(health), 200);
-          if (req.url.path == '/session/start') {
-            final body = jsonDecode(req.body) as Map<String, dynamic>;
-            started.add(body);
-            final ex = (jsonDecode(_fixture()) as List).firstWhere((e) => e['exercise_id'] == body['exercise_id']);
-            return http.Response(
-                jsonEncode({
-                  'session_id': 's-1',
-                  'child_id': body['child_id'],
-                  'exercise': ex,
-                  'data_source': 'demo',
-                  'policy_mode': 'rule_based_fallback',
-                  'practice_mode': body['practice_mode'] ?? 'tracing',
-                }),
-                200);
-          }
-          return http.Response('not found', 404);
-        }),
-      );
+    baseUrl: 'http://fake',
+    client: MockClient((req) async {
+      if (req.url.path == '/exercises') {
+        return failExercises ? http.Response('boom', 500) : http.Response(_fixture(), 200);
+      }
+      if (req.url.path == '/health') return http.Response(jsonEncode(health), 200);
+      if (req.url.path == '/session/start') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        started.add(body);
+        final ex = (jsonDecode(_fixture()) as List).firstWhere((e) => e['exercise_id'] == body['exercise_id']);
+        return http.Response(
+          jsonEncode({
+            'session_id': 's-1',
+            'child_id': body['child_id'],
+            'exercise': ex,
+            'data_source': 'demo',
+            'policy_mode': 'rule_based_fallback',
+            'practice_mode': body['practice_mode'] ?? 'tracing',
+          }),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    }),
+  );
 }
 
 Future<void> _pumpDashboard(WidgetTester tester, _FakeBackend backend, {Size size = const Size(1280, 900)}) async {
@@ -86,10 +89,12 @@ Future<void> _pumpDashboard(WidgetTester tester, _FakeBackend backend, {Size siz
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(
-    theme: buildAppTheme(),
-    home: ExerciseSelectionScreen(api: backend.api(), childId: 'P-0042'),
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildAppTheme(),
+      home: ExerciseSelectionScreen(api: backend.api(), childId: 'P-0042'),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -142,7 +147,7 @@ void main() {
         'difficulty': 0,
         'reference_template': [
           [0, 0],
-          [1, 1]
+          [1, 1],
         ],
         'category': 'letter',
         'target': 'a',
@@ -221,14 +226,25 @@ void main() {
     testWidgets('policy status shows the fallback when the gate failed', (tester) async {
       final backend = _FakeBackend();
       await _pumpDashboard(tester, backend);
+      // The adult card now sits in the "For adults" section below the child's
+      // content: scroll to it (test mechanics only; the assertions are unchanged).
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('policy-status')),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Decisions: rule-based fallback'), findsOneWidget);
       expect(find.text('Decisions: learned policy (Double DQN)'), findsNothing);
     });
   });
 
   group('policy status card', () {
-    Future<void> pump(WidgetTester t, BackendHealth h) =>
-        t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: Scaffold(body: PolicyStatusCard(health: h))));
+    Future<void> pump(WidgetTester t, BackendHealth h) => t.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(body: PolicyStatusCard(health: h)),
+      ),
+    );
 
     testWidgets('DQN badge only when mode is dqn AND the DQN makes decisions', (tester) async {
       await pump(tester, BackendHealth.fromJson(_health(mode: 'dqn', dqn: true, gate: true)));
@@ -258,7 +274,13 @@ void main() {
           'overridden': true,
           'reasons': ['x'],
         },
-        'intervention': {'action_id': 2, 'action_name': 'SHOW_HINT', 'type': 'hint', 'message': 'm', 'params': {}},
+        'intervention': {
+          'action_id': 2,
+          'action_name': 'SHOW_HINT',
+          'type': 'hint',
+          'message': 'm',
+          'params': <String, dynamic>{},
+        },
         'reward': 0.0,
         'reward_components': <String, dynamic>{},
         'next_exercise': (jsonDecode(_fixture()) as List).firstWhere((e) => e['exercise_id'] == 'letter_lower_a'),

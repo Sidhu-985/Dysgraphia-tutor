@@ -1,0 +1,12 @@
+set,contrast,diff,p_exact_one_sided,note
+T2_s12,R12E > R12,0.005247205495834351,0.21793608367443085,"exploratory, not multiplicity-corrected"
+T2_s12,R12E > A,0.015318691730499268,0.061502739787101746,"exploratory, not multiplicity-corrected"
+T2_s12E,R12E > R12,0.010606199502944946,0.12372534722089767,"exploratory, not multiplicity-corrected"
+T2_s12E,R12E > A,0.024798348546028137,0.04460477456450462,"exploratory, not multiplicity-corrected"
+T2_s12E_fresh,R12E > R12,0.0052886903285980225,0.17634068429470062,"exploratory, not multiplicity-corrected"
+T2_s12E_fresh,R12E > A,0.018000081181526184,0.061502739787101746,"exploratory, not multiplicity-corrected"
+T2_s12E_moderate_load,R12E > R12,0.009639769792556763,0.19652406871318817,"exploratory, not multiplicity-corrected"
+T2_s12E_moderate_load,R12E > A,0.023827508091926575,0.07157006859779358,"exploratory, not multiplicity-corrected"
+T2_s12E_heavy_load,R12E > R12,0.012742310762405396,0.10878130793571472,"exploratory, not multiplicity-corrected"
+T2_s12E_heavy_load,R12E > A,0.030728965997695923,0.02621295116841793,"exploratory, not multiplicity-corrected"
+T2_s12,E2 non-inferiority: R12E - R12 lower 90% bound > -0.02,0.005247205495834351,,bootstrap 5th percentile = -0.0049; non-inferior = True

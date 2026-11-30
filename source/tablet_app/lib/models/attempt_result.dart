@@ -13,12 +13,12 @@ class SafetyInfo {
   final List<String> reasons;
 
   SafetyInfo.fromJson(Map<String, dynamic> json)
-      : rawActionId = json['raw_action_id'] as int,
-        rawActionName = json['raw_action_name'] as String,
-        safeActionId = json['safe_action_id'] as int,
-        safeActionName = json['safe_action_name'] as String,
-        overridden = json['overridden'] as bool,
-        reasons = (json['reasons'] as List<dynamic>).map((e) => e as String).toList();
+    : rawActionId = json['raw_action_id'] as int,
+      rawActionName = json['raw_action_name'] as String,
+      safeActionId = json['safe_action_id'] as int,
+      safeActionName = json['safe_action_name'] as String,
+      overridden = json['overridden'] as bool,
+      reasons = (json['reasons'] as List<dynamic>).map((e) => e as String).toList();
 }
 
 /// Mirrors the backend's `InterventionOut` schema -- this IS the thing the
@@ -32,11 +32,11 @@ class InterventionInfo {
   final Map<String, dynamic> params;
 
   InterventionInfo.fromJson(Map<String, dynamic> json)
-      : actionId = json['action_id'] as int,
-        actionName = json['action_name'] as String,
-        type = json['type'] as String,
-        message = json['message'] as String,
-        params = Map<String, dynamic>.from(json['params'] as Map);
+    : actionId = json['action_id'] as int,
+      actionName = json['action_name'] as String,
+      type = json['type'] as String,
+      message = json['message'] as String,
+      params = Map<String, dynamic>.from(json['params'] as Map);
 }
 
 /// Audit-driven (2026-11): per-letter mastery snapshot returned by the
@@ -70,19 +70,18 @@ class LetterMasteryInfo {
     required this.allAtLevelMastered,
   });
 
-  factory LetterMasteryInfo.fromJson(Map<String, dynamic> json) =>
-      LetterMasteryInfo(
-        currentExerciseId: json['current_exercise_id'] as String? ?? '',
-        currentLetter: json['current_letter'] as String?,
-        currentDifficultyLevel: (json['current_difficulty_level'] as num?)?.toInt() ?? 0,
-        currentLetterMastered: json['current_letter_mastered'] as bool? ?? false,
-        masteredCountAtLevel: (json['mastered_count_at_level'] as num?)?.toInt() ?? 0,
-        totalAtLevel: (json['total_at_level'] as num?)?.toInt() ?? 0,
-        remainingAtLevel: (json['remaining_at_level'] as num?)?.toInt() ?? 0,
-        nextExerciseId: json['next_exercise_id'] as String? ?? '',
-        nextLetter: json['next_letter'] as String?,
-        allAtLevelMastered: json['all_at_level_mastered'] as bool? ?? false,
-      );
+  factory LetterMasteryInfo.fromJson(Map<String, dynamic> json) => LetterMasteryInfo(
+    currentExerciseId: json['current_exercise_id'] as String? ?? '',
+    currentLetter: json['current_letter'] as String?,
+    currentDifficultyLevel: (json['current_difficulty_level'] as num?)?.toInt() ?? 0,
+    currentLetterMastered: json['current_letter_mastered'] as bool? ?? false,
+    masteredCountAtLevel: (json['mastered_count_at_level'] as num?)?.toInt() ?? 0,
+    totalAtLevel: (json['total_at_level'] as num?)?.toInt() ?? 0,
+    remainingAtLevel: (json['remaining_at_level'] as num?)?.toInt() ?? 0,
+    nextExerciseId: json['next_exercise_id'] as String? ?? '',
+    nextLetter: json['next_letter'] as String?,
+    allAtLevelMastered: json['all_at_level_mastered'] as bool? ?? false,
+  );
 }
 
 /// Audit-driven (2026-11): per-component handwriting score breakdown
@@ -94,20 +93,15 @@ class HandwritingScoreInfo {
   final double normalized; // 0-1
   final Map<String, dynamic> breakdown;
 
-  HandwritingScoreInfo({
-    required this.score,
-    required this.normalized,
-    required this.breakdown,
-  });
+  HandwritingScoreInfo({required this.score, required this.normalized, required this.breakdown});
 
-  factory HandwritingScoreInfo.fromJson(Map<String, dynamic> json) =>
-      HandwritingScoreInfo(
-        score: (json['score'] as num?)?.toDouble() ?? 0.0,
-        normalized: (json['normalized'] as num?)?.toDouble() ?? 0.0,
-        breakdown: json['breakdown'] is Map
-            ? Map<String, dynamic>.from(json['breakdown'] as Map)
-            : const <String, dynamic>{},
-      );
+  factory HandwritingScoreInfo.fromJson(Map<String, dynamic> json) => HandwritingScoreInfo(
+    score: (json['score'] as num?)?.toDouble() ?? 0.0,
+    normalized: (json['normalized'] as num?)?.toDouble() ?? 0.0,
+    breakdown: json['breakdown'] is Map
+        ? Map<String, dynamic>.from(json['breakdown'] as Map)
+        : const <String, dynamic>{},
+  );
 }
 
 /// Mirrors the backend's `AttemptSubmitResponse` schema. The UI reads
@@ -169,36 +163,49 @@ class AttemptResult {
   /// debug view.
   final HandwritingScoreInfo? handwritingScore;
 
+  /// What the pedagogical layer did with the policy's action, exactly as the
+  /// backend reports it: raw_action_name, shaped_action_name, overridden,
+  /// rule and reason. Adult view only. Null for older backends.
+  final Map<String, dynamic>? pedagogical;
+
+  /// Names of the 12 state features, in the order of [stateVector].
+  /// Adult view only. Empty for older backends.
+  final List<String> stateFeatureNames;
+
   AttemptResult.fromJson(Map<String, dynamic> json)
-      : sessionId = json['session_id'] as String,
-        attemptId = json['attempt_id'] as String,
-        exerciseId = json['exercise_id'] as String,
-        qualityScore = (json['quality_score'] as num).toDouble(),
-        staticFeatures = Map<String, dynamic>.from(json['static_features'] as Map),
-        dynamicFeatures = Map<String, dynamic>.from(json['dynamic_features'] as Map),
-        stateVector = (json['state_vector'] as List<dynamic>).map((v) => (v as num).toDouble()).toList(),
-        safety = SafetyInfo.fromJson(json['safety'] as Map<String, dynamic>),
-        intervention = InterventionInfo.fromJson(json['intervention'] as Map<String, dynamic>),
-        reward = (json['reward'] as num).toDouble(),
-        rewardComponents = Map<String, dynamic>.from(json['reward_components'] as Map),
-        nextExercise = Exercise.fromJson(json['next_exercise'] as Map<String, dynamic>),
-        sessionSummary = Map<String, dynamic>.from(json['session_summary'] as Map),
-        presentation = json['presentation'] == null ? null : Map<String, dynamic>.from(json['presentation'] as Map),
-        policy = json['policy'] == null ? null : Map<String, dynamic>.from(json['policy'] as Map),
-        duplicateSubmission = (json['duplicate_submission'] as bool?) ?? false,
-        policyMode = json['policy_mode'] is String ? json['policy_mode'] as String : null,
-        decisionSource = json['decision_source'] is String
-            ? json['decision_source'] as String
-            : ((json['policy'] is Map && (json['policy'] as Map)['source'] is String)
+    : sessionId = json['session_id'] as String,
+      attemptId = json['attempt_id'] as String,
+      exerciseId = json['exercise_id'] as String,
+      qualityScore = (json['quality_score'] as num).toDouble(),
+      staticFeatures = Map<String, dynamic>.from(json['static_features'] as Map),
+      dynamicFeatures = Map<String, dynamic>.from(json['dynamic_features'] as Map),
+      stateVector = (json['state_vector'] as List<dynamic>).map((v) => (v as num).toDouble()).toList(),
+      safety = SafetyInfo.fromJson(json['safety'] as Map<String, dynamic>),
+      intervention = InterventionInfo.fromJson(json['intervention'] as Map<String, dynamic>),
+      reward = (json['reward'] as num).toDouble(),
+      rewardComponents = Map<String, dynamic>.from(json['reward_components'] as Map),
+      nextExercise = Exercise.fromJson(json['next_exercise'] as Map<String, dynamic>),
+      sessionSummary = Map<String, dynamic>.from(json['session_summary'] as Map),
+      presentation = json['presentation'] == null ? null : Map<String, dynamic>.from(json['presentation'] as Map),
+      policy = json['policy'] == null ? null : Map<String, dynamic>.from(json['policy'] as Map),
+      duplicateSubmission = (json['duplicate_submission'] as bool?) ?? false,
+      policyMode = json['policy_mode'] is String ? json['policy_mode'] as String : null,
+      decisionSource = json['decision_source'] is String
+          ? json['decision_source'] as String
+          : ((json['policy'] is Map && (json['policy'] as Map)['source'] is String)
                 ? (json['policy'] as Map)['source'] as String
                 : null),
-        safetyOverridden = json['safety_overridden'] is bool ? json['safety_overridden'] as bool : null,
-        letterMastery = json['letter_mastery'] is Map
-            ? LetterMasteryInfo.fromJson(Map<String, dynamic>.from(json['letter_mastery'] as Map))
-            : null,
-        handwritingScore = json['handwriting_score'] is Map
-            ? HandwritingScoreInfo.fromJson(Map<String, dynamic>.from(json['handwriting_score'] as Map))
-            : null;
+      safetyOverridden = json['safety_overridden'] is bool ? json['safety_overridden'] as bool : null,
+      letterMastery = json['letter_mastery'] is Map
+          ? LetterMasteryInfo.fromJson(Map<String, dynamic>.from(json['letter_mastery'] as Map))
+          : null,
+      handwritingScore = json['handwriting_score'] is Map
+          ? HandwritingScoreInfo.fromJson(Map<String, dynamic>.from(json['handwriting_score'] as Map))
+          : null,
+      pedagogical = json['pedagogical'] is Map ? Map<String, dynamic>.from(json['pedagogical'] as Map) : null,
+      stateFeatureNames = json['state_feature_names'] is List
+          ? (json['state_feature_names'] as List).map((e) => e.toString()).toList()
+          : const [];
 
   /// Template scale requested by the backend (1.0 when not reported).
   double get templateScale {

@@ -1,0 +1,381 @@
+meta:
+  instructions: 'Copy statistics ONLY from sources you have read and can cite. Leave
+    a value null if unknown; features with any null mean/SD are dropped. Every age
+    band needs a non-empty `source`. Set verified: true only after a second team member
+    re-checked each number against the paper.'
+  verified: false
+  stats_scale: raw
+features:
+- speed_gm
+- speed_gm_precise
+- speed_text
+- pressure_mean_gm
+- pressure_cv_gm
+- pressure_cv_text
+- pause_air_gm
+- pause_total_gm
+- pause_air_copy
+- pause_total_copy
+- air_pause_mean_copy
+- njerk_gm
+- ncv_gm
+- njerk_text
+- ncv_text
+- line_dev_gm
+- peak_height_cv_gm
+- peak_spacing_cv_gm
+- baseline_dev_text
+- gap_rcv_text
+- speed_drift_text
+- pause_drift_copy
+- tilt_mean
+- tilt_sd
+- azimuth_circsd
+groups:
+  typical:
+    age_bands:
+    - age_min: 8.0
+      age_max: 9.0
+      n: null
+      source: ''
+      mean:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+      sd:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+    - age_min: 9.0
+      age_max: 10.0
+      n: null
+      source: ''
+      mean:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+      sd:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+    - age_min: 10.0
+      age_max: 12.0
+      n: null
+      source: ''
+      mean:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+      sd:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+  handwriting_difficulty:
+    age_bands:
+    - age_min: 8.0
+      age_max: 9.0
+      n: null
+      source: ''
+      mean:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+      sd:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+    - age_min: 9.0
+      age_max: 10.0
+      n: null
+      source: ''
+      mean:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+      sd:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+    - age_min: 10.0
+      age_max: 12.0
+      n: null
+      source: ''
+      mean:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+      sd:
+        speed_gm: null
+        speed_gm_precise: null
+        speed_text: null
+        pressure_mean_gm: null
+        pressure_cv_gm: null
+        pressure_cv_text: null
+        pause_air_gm: null
+        pause_total_gm: null
+        pause_air_copy: null
+        pause_total_copy: null
+        air_pause_mean_copy: null
+        njerk_gm: null
+        ncv_gm: null
+        njerk_text: null
+        ncv_text: null
+        line_dev_gm: null
+        peak_height_cv_gm: null
+        peak_spacing_cv_gm: null
+        baseline_dev_text: null
+        gap_rcv_text: null
+        speed_drift_text: null
+        pause_drift_copy: null
+        tilt_mean: null
+        tilt_sd: null
+        azimuth_circsd: null
+correlations:
+  typical:
+    source: ''
+    matrix: null
+  handwriting_difficulty:
+    source: ''
+    matrix: null

@@ -1,0 +1,6 @@
+data/state12_table.csv
+outputs/
+__pycache__/
+*.pyc
+.venv/
+data/state12_table_contexts.csv

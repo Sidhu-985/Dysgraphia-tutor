@@ -23,12 +23,12 @@ class StrokePoint {
   });
 
   Map<String, dynamic> toJson() => {
-        'x': x,
-        'y': y,
-        't': t,
-        'pressure': pressure,
-        'stroke_id': strokeId,
-        'is_stroke_start': isStrokeStart,
-        'is_stroke_end': isStrokeEnd,
-      };
+    'x': x,
+    'y': y,
+    't': t,
+    'pressure': pressure,
+    'stroke_id': strokeId,
+    'is_stroke_start': isStrokeStart,
+    'is_stroke_end': isStrokeEnd,
+  };
 }

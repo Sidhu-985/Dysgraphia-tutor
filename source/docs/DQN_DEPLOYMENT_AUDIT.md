@@ -1,5 +1,8 @@
 # Double DQN deployment audit (2026-11-08)
 
+> **Status note, 17 Nov 2026 (added; the text below is the unchanged record).** This document describes the state before the R12_4 checkpoint. It is no longer current. The R12_4 checkpoint passes the same, unmodified behavioural gate, and the live server reports `policy_mode: dqn`, `behavioral_gate_passed: true`, SHA-256 `411b7d07…05cf` (`UI_TRANSFORMATION_EVIDENCE/logs/health_live_r12_4.json`). The rule-based fallback remains in place for a gate failure.
+
+
 > **Result: no checkpoint passes the existing behavioural gate. The DQN is NOT deployed.**
 >
 > - **What is running:** `/health` reports `policy_mode = "rule_based_fallback"` and `dqn_making_decisions = false`. That is true: the rule-based policy makes every decision, and the safety layer stays on.

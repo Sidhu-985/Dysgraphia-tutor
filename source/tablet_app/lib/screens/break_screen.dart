@@ -71,90 +71,102 @@ class _BreakScreenState extends State<BreakScreen> with SingleTickerProviderStat
           ),
         ),
         child: SafeArea(
-          child: LayoutBuilder(builder: (context, c) {
-            // The circle shrinks on short screens so nothing is pushed off.
-            final circle = (math.min(c.maxWidth, c.maxHeight) * 0.42).clamp(120.0, 260.0).toDouble();
-            return Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(header: true, child: Text('Break time', style: text.displaySmall)),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text('Shake out your hands and breathe with the circle.',
-                          style: text.bodyLarge?.copyWith(color: AppColors.inkMuted), textAlign: TextAlign.center),
-                      const SizedBox(height: AppSpacing.lg),
-                      ExcludeSemantics(
-                        child: SizedBox(
-                          width: circle,
-                          height: circle,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              // Countdown ring: how much of the break is left.
-                              SizedBox.expand(
-                                child: CircularProgressIndicator(
-                                  value: _remaining / total,
-                                  strokeWidth: 6,
-                                  backgroundColor: AppColors.paper,
-                                  color: AppColors.secondary,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              // The circle shrinks on short screens so nothing is pushed off.
+              final circle = (math.min(c.maxWidth, c.maxHeight) * 0.42).clamp(120.0, 260.0).toDouble();
+              return Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(header: true, child: Text('Break time', style: text.displaySmall)),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Shake out your hands and breathe with the circle.',
+                          style: text.bodyLarge?.copyWith(color: AppColors.inkMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            width: circle,
+                            height: circle,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // Countdown ring: how much of the break is left.
+                                SizedBox.expand(
+                                  child: CircularProgressIndicator(
+                                    value: _remaining / total,
+                                    strokeWidth: 6,
+                                    backgroundColor: AppColors.paper,
+                                    color: AppColors.secondary,
+                                  ),
                                 ),
-                              ),
-                              AnimatedBuilder(
-                                animation: _breath,
-                                builder: (_, __) {
-                                  final d = circle * (0.55 + 0.30 * _breath.value);
-                                  final label = reduced
-                                      ? null
-                                      : (_breath.status == AnimationStatus.reverse ? 'Breathe out' : 'Breathe in');
-                                  return Container(
-                                    width: d,
-                                    height: d,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AppColors.secondary.withAlpha(40 + (60 * _breath.value).round()),
-                                    ),
-                                    child: label == null
+                                AnimatedBuilder(
+                                  animation: _breath,
+                                  builder: (_, _) {
+                                    final d = circle * (0.55 + 0.30 * _breath.value);
+                                    final label = reduced
                                         ? null
-                                        : Text(label,
-                                            style: const TextStyle(
-                                                fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink)),
-                                  );
-                                },
-                              ),
-                            ],
+                                        : (_breath.status == AnimationStatus.reverse ? 'Breathe out' : 'Breathe in');
+                                    return Container(
+                                      width: d,
+                                      height: d,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.secondary.withAlpha(40 + (60 * _breath.value).round()),
+                                      ),
+                                      child: label == null
+                                          ? null
+                                          : Text(
+                                              label,
+                                              style: const TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Semantics(
-                        liveRegion: true,
-                        child:
-                            Text(done ? 'Ready when you are!' : '$_remaining seconds left', style: text.headlineSmall),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: done ? () => Navigator.of(context).pop(true) : null,
-                          child: const Text("I'm ready"),
+                        const SizedBox(height: AppSpacing.lg),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            done ? 'Ready when you are!' : '$_remaining seconds left',
+                            style: text.headlineSmall,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Skip break', style: TextStyle(fontSize: 18)),
-                      ),
-                    ],
+                        const SizedBox(height: AppSpacing.lg),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: done ? () => Navigator.of(context).pop(true) : null,
+                            child: const Text("I'm ready"),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Skip break', style: TextStyle(fontSize: 18)),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
         ),
       ),
     );

@@ -26,12 +26,7 @@ void main() {
   testWidgets('SessionControls renders all four action buttons', (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SessionControls(
-          onClear: () {},
-          onUndo: () {},
-          onRetry: () {},
-          onSubmit: () {},
-        ),
+        home: SessionControls(onClear: () {}, onUndo: () {}, onRetry: () {}, onSubmit: () {}),
       ),
     );
     expect(find.text('Clear'), findsOneWidget);
@@ -43,13 +38,7 @@ void main() {
   testWidgets('SessionControls submit button disabled while submitting', (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SessionControls(
-          onClear: () {},
-          onUndo: () {},
-          onRetry: () {},
-          onSubmit: () {},
-          isSubmitting: true,
-        ),
+        home: SessionControls(onClear: () {}, onUndo: () {}, onRetry: () {}, onSubmit: () {}, isSubmitting: true),
       ),
     );
     final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
@@ -67,7 +56,9 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ExerciseDisplay(exercise: exercise))),
+      const MaterialApp(
+        home: Scaffold(body: ExerciseDisplay(exercise: exercise)),
+      ),
     );
     expect(find.text('Trace the straight line'), findsOneWidget);
     expect(find.text('Level 0'), findsOneWidget);

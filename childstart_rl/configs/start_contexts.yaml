@@ -1,0 +1,38 @@
+# Evidence-anchored session-start contexts for the 12-D start-state table (slots 7 fatigue_proxy, 8 engagement, 10 frustration).
+# Read docs/START_STATE_DESIGN.md first. Nothing in this file is random: every number is either (a) an anchor from the cited literature,
+# (b) a parameter of the simulator's OWN dynamics, or (c) an explicitly labelled ASSUMPTION with a sensitivity range.
+version: 1
+baseline_latents: {F: 0.05, Fr: 0.05, E: 0.70}        # the environment's neutral start (a rested child with no prior writing); unchanged from the original study
+trial_seconds: 40                                       # ASSUMPTION (one writing trial ~ 40 s); sensitivity: 20 s and 80 s
+fatigue_cap_latent: 0.75                                # a child above this would hit the simulator's stop (0.95) within a few trials; capped, reported
+affect_offsets:                                         # slow, trait-like competence -> affect link (direction from EY09, size anchored on PEK17 correlations)
+  enabled: true
+  rho_frustration_vs_competence: -0.39                  # PEK17: anxiety-achievement correlation, latent, grade 5 (-.37 to -.40 over grades 5-9); frustration was not measured, anxiety is the closest negative affect
+  rho_engagement_vs_competence: 0.26                    # PEK17: enjoyment-achievement latent correlation, grade 5 (+.20 to +.45 over grades 5-9)
+  sigma_unit: "mean fs of the training-half dynamics sets"   # ASSUMPTION: children differ in baseline affect by about one failed trial's frustration jump (fs, about 0.08); sensitivity x0.5, x2
+  sigma_scale: 1.0
+contexts:
+  fresh:
+    prior_writing_minutes: 0
+    weight: 0.3333
+    meaning: "Rested start (first practice of the day, or after a long break): no prior-writing fatigue. With affect_offsets disabled this equals the original constant start exactly."
+    evidence: ["design anchor: no prior writing"]
+  moderate_load:
+    prior_writing_minutes: 5
+    weight: 0.3333
+    meaning: "Child has already written about 5 minutes (a homework/class writing bout) before the tutor session starts."
+    evidence: ["P98: fatigue effect measured after 10 min; 5 min is the half-way anchor", "C20: handwriting occupies 3.4-18.0% of the school day, so several minutes of writing before a practice session is ordinary"]
+  heavy_load:
+    prior_writing_minutes: 10
+    weight: 0.3333
+    meaning: "Child has just finished about 10 minutes of continuous writing (the duration after which Parush et al. 1998 measured a decline)."
+    evidence: ["P98: both good and poor handwriters declined after 10 consecutive minutes of writing", "C20: handwriting up to 18% of the school day"]
+weights_note: "Equal weights are a COVERAGE design (every child is seen in every context), not a claim about how often each context occurs. Prevalence is UNKNOWN; replace after the pilot logs real session-start contexts."
+sensitivity: {load_scale: [0.5, 1.0, 2.0], trial_seconds: [20, 40, 80]}
+references:
+  P98: "Parush S, Pindak V, Hahn-Markowitz J, Mazor-Karsenty T. Does fatigue influence children's handwriting performance? Work 1998;11(3):307-313. (157 third graders; quality, speed and ergonomics before and after 10 consecutive minutes of writing; both good and poor writers declined; poor writers lower in both conditions.)"
+  EY09: "Engel-Yeger B, Nagauker-Yanuv L, Rosenblum S. Handwriting performance, self-reports, and perceived self-efficacy among children with dysgraphia. Am J Occup Ther 2009;63(2):182-192. (21 dysgraphic vs 21 typical children; poorer perceived efficacy in the dysgraphia group; self-reports correlated rs .46-.59 with measured handwriting.)"
+  PEK17: "Pekrun R, Lichtenfeld S, Marsh HW, Murayama K, Goetz T. Achievement emotions and academic performance: longitudinal models of reciprocal effects. Child Development 2017. (N=3,425, grades 5-9 maths: anxiety-achievement correlation about -.37 to -.40; enjoyment-achievement +.20 to +.45.) Used ONLY as a sign/plausibility check, not fitted."
+  C20: "Caramia S, Gill A, Ohl A, Schelly D. Fine motor activities in elementary school children: a replication study. Am J Occup Ther 2020;74(2):7402345010. (as summarised by a secondary web page: handwriting 3.4-18.0% of the school day; paper-and-pencil fine-motor tasks 17.8-37.4%; confirm in the original before formal citation.)"
+  B24: "Bettencourt C et al. Chronotype, time of day, and children's cognitive performance in remote neuropsychological assessment. Behav Sci 2024;14(4):310. (76 children aged 7-10; time-of-day effects on some tasks only, eta2p .07-.11; no effect on most measures. Therefore time of day is NOT used as a driver here.)"
+  T17: "Tobin J et al. Domain randomization for transferring deep neural networks from simulation to the real world. arXiv:1703.06907, 2017. (Vary the simulator's nuisance factors during training so the real world looks like one more variation.)"

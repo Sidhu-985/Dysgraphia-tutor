@@ -33,128 +33,130 @@ class SessionControls extends StatelessWidget {
     // A plain ElevatedButton (not ElevatedButton.icon, which builds a
     // private subclass) so `find.byType(ElevatedButton)` matches it.
     Widget submitButton({bool compact = false}) => ElevatedButton(
-          key: const Key('submit'),
-          onPressed: submitEnabled && !isSubmitting ? onSubmit : null,
-          style: ElevatedButton.styleFrom(
-            minimumSize: Size(compact ? 0 : 140, AppSpacing.touchTarget),
-            padding: compact ? const EdgeInsets.symmetric(horizontal: AppSpacing.sm) : null,
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                isSubmitting
-                    ? const SizedBox(
-                        width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.ink))
-                    : const Icon(Icons.check_circle_outline, size: 28),
-                const SizedBox(width: AppSpacing.sm),
-                const Text('Submit'),
-              ],
-            ),
-          ),
-        );
+      key: const Key('submit'),
+      onPressed: submitEnabled && !isSubmitting ? onSubmit : null,
+      style: ElevatedButton.styleFrom(
+        minimumSize: Size(compact ? 0 : 140, AppSpacing.touchTarget),
+        padding: compact ? const EdgeInsets.symmetric(horizontal: AppSpacing.sm) : null,
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            isSubmitting
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.ink),
+                  )
+                : const Icon(Icons.check_circle_outline, size: 28),
+            const SizedBox(width: AppSpacing.sm),
+            const Text('Submit'),
+          ],
+        ),
+      ),
+    );
     Widget submitLabelled({bool compact = false}) => Semantics(
-          label: isSubmitting ? 'Checking your writing' : null,
-          child: submitButton(compact: compact),
-        );
+      label: isSubmitting ? 'Checking your writing' : null,
+      child: submitButton(compact: compact),
+    );
+
+    // One compact cluster for the three secondary tools, so the paper and
+    // the single primary action (Submit) carry the weight.
+    final cluster = _ToolCluster(onClear: onClear, onUndo: onUndo, onRetry: onRetry);
 
     if (vertical) {
-      return LayoutBuilder(builder: (context, c) {
-        // Narrow side column (landscape phones): three small tools in a row,
-        // Submit underneath, so all four stay on screen.
-        if (c.maxWidth < 200) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          cluster,
+          const SizedBox(height: AppSpacing.md),
+          submitLabelled(compact: true),
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth < 560) {
+          return Row(
             children: [
-              Row(children: [
-                Expanded(child: _ToolButton(label: 'Clear', icon: Icons.clear, onPressed: onClear, horizontal: false)),
-                const SizedBox(width: 4),
-                Expanded(child: _ToolButton(label: 'Undo', icon: Icons.undo, onPressed: onUndo, horizontal: false)),
-                const SizedBox(width: 4),
-                Expanded(child: _ToolButton(label: 'Retry', icon: Icons.replay, onPressed: onRetry, horizontal: false)),
-              ]),
-              const SizedBox(height: AppSpacing.sm),
-              submitLabelled(compact: true),
+              Expanded(flex: 3, child: cluster),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(flex: 2, child: submitLabelled(compact: true)),
             ],
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _ToolButton(label: 'Clear', icon: Icons.clear, onPressed: onClear, horizontal: true),
-            const SizedBox(height: AppSpacing.sm),
-            _ToolButton(label: 'Undo', icon: Icons.undo, onPressed: onUndo, horizontal: true),
-            const SizedBox(height: AppSpacing.sm),
-            _ToolButton(label: 'Retry', icon: Icons.replay, onPressed: onRetry, horizontal: true),
-            const SizedBox(height: AppSpacing.lg),
-            submitLabelled(),
-          ],
-        );
-      });
-    }
-
-    return LayoutBuilder(builder: (context, c) {
-      final compact = c.maxWidth < 560;
-      final tools = [
-        _ToolButton(label: 'Clear', icon: Icons.clear, onPressed: onClear, horizontal: !compact),
-        _ToolButton(label: 'Undo', icon: Icons.undo, onPressed: onUndo, horizontal: !compact),
-        _ToolButton(label: 'Retry', icon: Icons.replay, onPressed: onRetry, horizontal: !compact),
-      ];
-      if (compact) {
         return Row(
           children: [
-            for (final t in tools) ...[Expanded(child: t), const SizedBox(width: AppSpacing.sm)],
-            Expanded(flex: 2, child: submitLabelled(compact: true)),
+            SizedBox(width: 288, child: cluster),
+            const Spacer(),
+            ConstrainedBox(constraints: const BoxConstraints(minWidth: 220), child: submitLabelled()),
           ],
         );
-      }
-      return Row(
-        children: [
-          for (final t in tools) ...[t, const SizedBox(width: AppSpacing.sm)],
-          const Spacer(),
-          ConstrainedBox(constraints: const BoxConstraints(minWidth: 200), child: submitLabelled()),
-        ],
-      );
-    });
+      },
+    );
   }
 }
 
-/// Secondary tool: icon and label side by side, or stacked on phones so the
-/// four controls fit in one 64 dp row at 360 dp.
-class _ToolButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final bool horizontal;
+/// Clear / Undo / Retry as one segmented control. Each segment is a full
+/// 64 dp target with an icon and a word.
+class _ToolCluster extends StatelessWidget {
+  final VoidCallback onClear;
+  final VoidCallback onUndo;
+  final VoidCallback onRetry;
 
-  const _ToolButton({required this.label, required this.icon, required this.onPressed, required this.horizontal});
+  const _ToolCluster({required this.onClear, required this.onUndo, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    if (horizontal) {
-      return OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 26),
-        label: Text(label),
-      );
-    }
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, AppSpacing.touchTarget),
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    final tools = [
+      ('Clear', Icons.close_rounded, onClear, 'Clear the paper'),
+      ('Undo', Icons.undo_rounded, onUndo, 'Undo the last stroke'),
+      ('Retry', Icons.replay_rounded, onRetry, 'Start this try again'),
+    ];
+    return Material(
+      key: const Key('tool-cluster'),
+      color: AppColors.paper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.hairline, width: 1.5),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 24),
-          const SizedBox(height: 2),
-          FittedBox(child: Text(label)),
-        ],
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (var i = 0; i < tools.length; i++) ...[
+              if (i > 0) const VerticalDivider(width: 1, thickness: 1, color: AppColors.hairline),
+              Expanded(
+                child: Tooltip(
+                  message: tools[i].$4,
+                  child: InkWell(
+                    onTap: tools[i].$3,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: AppSpacing.touchTarget),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(tools[i].$2, size: 22, color: AppColors.inkMuted),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            child: Text(
+                              tools[i].$1,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

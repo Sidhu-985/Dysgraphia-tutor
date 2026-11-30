@@ -10,10 +10,13 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/alphabet_section.dart';
 import '../widgets/app_components.dart';
+import '../widgets/app_data_viz.dart';
 import '../widgets/letter_glyph.dart';
 import '../widgets/policy_status_card.dart';
 import '../widgets/shape_preview.dart';
+import 'learner_progress_screen.dart';
 import 'letter_detail_screen.dart';
+import 'tutor_insights_screen.dart';
 import 'writing_screen.dart';
 
 /// Route name of the dashboard, so other screens can return to it.
@@ -68,25 +71,30 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
     _exercises = widget.api.listExercises();
     _healthError = null;
     _error = null;
-    widget.api.health().then((h) {
-      if (mounted) setState(() => _health = h);
-    }).catchError((Object e) {
-      if (mounted) setState(() => _healthError = describeError(e));
-    });
+    widget.api
+        .health()
+        .then((h) {
+          if (mounted) setState(() => _health = h);
+        })
+        .catchError((Object e) {
+          if (mounted) setState(() => _healthError = describeError(e));
+        });
   }
 
   Future<void> _openLetter(AlphabetIndex index, Exercise ex, List<String> sequence) async {
     setState(() => _selectedLetterId = ex.exerciseId);
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => LetterDetailScreen(
-        api: widget.api,
-        childId: widget.childId,
-        index: index,
-        initial: ex,
-        sequence: sequence,
-        log: _log,
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LetterDetailScreen(
+          api: widget.api,
+          childId: widget.childId,
+          index: index,
+          initial: ex,
+          sequence: sequence,
+          log: _log,
+        ),
       ),
-    ));
+    );
   }
 
   /// The suggested next letter: the first small letter in a-z order with no
@@ -95,7 +103,7 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
   (Exercise, List<String>, bool)? _nextLetter(AlphabetIndex index) {
     final letters = [
       for (final l in index.letters(LetterCase.lower))
-        if (l.$2 != null) l
+        if (l.$2 != null) l,
     ];
     if (letters.isEmpty) return null;
     final seq = [for (final l in letters) l.$1];
@@ -103,6 +111,10 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
       if (!_log.practised(l.$2!.exerciseId)) return (l.$2!, seq, false);
     }
     return (letters.first.$2!, seq, true);
+  }
+
+  void _openInsights() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TutorInsightsScreen(api: widget.api)));
   }
 
   Future<void> _pick(Exercise ex) async {
@@ -116,15 +128,17 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
       final exercise = Exercise.fromJson(resp['exercise'] as Map<String, dynamic>);
       // push (not pushReplacement): the dashboard stays underneath, so the
       // session summary can offer "Choose another exercise".
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => WritingScreen(
-          api: widget.api,
-          sessionId: resp['session_id'] as String,
-          childId: widget.childId,
-          initialExercise: exercise,
-          onSessionEnded: () {},
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WritingScreen(
+            api: widget.api,
+            sessionId: resp['session_id'] as String,
+            childId: widget.childId,
+            initialExercise: exercise,
+            onSessionEnded: () {},
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (mounted) setState(() => _error = describeError(e));
     } finally {
@@ -139,6 +153,13 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
       appBar: AppBar(
         title: const Text('Choose an exercise'),
         actions: [
+          IconButton(
+            key: const Key('open-progress-overview'),
+            tooltip: 'My progress',
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LearnerProgressScreen())),
+            icon: const Icon(Icons.insights_rounded, color: Colors.white),
+          ),
           // Phones: the learner code moves into the header so the title fits.
           if (!narrow)
             Padding(
@@ -162,72 +183,116 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
             ),
         ],
       ),
-      body: LayoutBuilder(builder: (context, c) {
-        final gutter = AppSpacing.gutter(c.maxWidth);
-        final side = math.max(gutter, (c.maxWidth - AppLayout.maxContentWidth) / 2);
-        EdgeInsets pad({double top = 0, double bottom = 0}) => EdgeInsets.fromLTRB(side, top, side, bottom);
-        return FutureBuilder<List<Exercise>>(
-          future: _exercises,
-          builder: (context, snap) {
-            final alphabet = snap.hasData ? AlphabetIndex.fromExercises(snap.data!) : null;
-            final next = alphabet == null ? null : _nextLetter(alphabet);
-            final slivers = <Widget>[
-              SliverToBoxAdapter(
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final gutter = AppSpacing.gutter(c.maxWidth);
+          final side = math.max(gutter, (c.maxWidth - AppLayout.maxContentWidth) / 2);
+          EdgeInsets pad({double top = 0, double bottom = 0}) => EdgeInsets.fromLTRB(side, top, side, bottom);
+          return FutureBuilder<List<Exercise>>(
+            future: _exercises,
+            builder: (context, snap) {
+              final alphabet = snap.hasData ? AlphabetIndex.fromExercises(snap.data!) : null;
+              final next = alphabet == null ? null : _nextLetter(alphabet);
+              final slivers = <Widget>[
+                SliverToBoxAdapter(
                   child: _Header(
-                      childId: c.maxWidth < 600 ? widget.childId : null,
-                      compact: c.maxWidth < 600,
-                      wide: c.maxWidth >= AppLayout.wideBreakpoint,
-                      nextUp: next == null
-                          ? null
-                          : _NextUpCard(
-                              exercise: next.$1,
-                              allDone: next.$3,
-                              enabled: !_starting,
-                              onTap: () => _openLetter(alphabet!, next.$1, next.$2),
+                    childId: c.maxWidth < 600 ? widget.childId : null,
+                    compact: c.maxWidth < 600,
+                    wide: c.maxWidth >= AppLayout.wideBreakpoint,
+                    nextUp: next == null
+                        ? null
+                        : _NextUpCard(
+                            exercise: next.$1,
+                            allDone: next.$3,
+                            enabled: !_starting,
+                            onTap: () => _openLetter(alphabet!, next.$1, next.$2),
+                          ),
+                    padding: pad(top: c.maxWidth < 600 ? AppSpacing.md : AppSpacing.xl, bottom: AppSpacing.xl),
+                  ),
+                ),
+                if (_error != null)
+                  SliverPadding(
+                    padding: pad(top: AppSpacing.md),
+                    sliver: SliverToBoxAdapter(
+                      child: AppStatusBanner.error(
+                        title: 'Could not start the exercise',
+                        message: _error!,
+                        actionLabel: 'Try again',
+                        onAction: () => setState(_load),
+                      ),
+                    ),
+                  ),
+              ];
+              if (snap.connectionState != ConnectionState.done) {
+                // Skeleton in the shape of what is coming: the alphabet panel.
+                slivers.add(
+                  SliverPadding(
+                    padding: pad(top: AppSpacing.lg),
+                    sliver: SliverToBoxAdapter(
+                      child: Semantics(
+                        label: 'Loading exercises',
+                        liveRegion: true,
+                        child: Column(
+                          key: const Key('dashboard-skeleton'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const AppSkeleton(height: 64, radius: AppRadii.lg),
+                            const SizedBox(height: AppSpacing.md),
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.sm,
+                              children: [
+                                for (var i = 0; i < 12; i++)
+                                  const AppSkeleton(width: 96, height: 110, radius: AppRadii.lg),
+                              ],
                             ),
-                      padding: pad(top: c.maxWidth < 600 ? AppSpacing.md : AppSpacing.xl, bottom: AppSpacing.xl))),
-              SliverPadding(
-                padding: pad(top: AppSpacing.md),
-                sliver: SliverToBoxAdapter(child: PolicyStatusCard(health: _health, error: _healthError)),
-              ),
-              if (_error != null)
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              } else if (snap.hasError) {
+                slivers.add(
+                  SliverPadding(
+                    padding: pad(top: AppSpacing.md, bottom: AppSpacing.xl),
+                    sliver: SliverToBoxAdapter(
+                      child: AppStatusBanner.error(
+                        title: 'Exercises could not be loaded',
+                        message: describeError(snap.error!),
+                        actionLabel: 'Try again',
+                        icon: Icons.wifi_off_rounded,
+                        onAction: () => setState(_load),
+                      ),
+                    ),
+                  ),
+                );
+              } else {
+                slivers.addAll(_content(snap.data!, pad));
+              }
+              // Adult information sits below everything the child uses, as a
+              // collapsed "For adults" entry.
+              slivers.add(
                 SliverPadding(
-                  padding: pad(top: AppSpacing.md),
+                  padding: pad(top: AppSpacing.md, bottom: AppSpacing.xxl),
                   sliver: SliverToBoxAdapter(
-                    child: AppStatusBanner.error(
-                      title: 'Could not start the exercise',
-                      message: _error!,
-                      actionLabel: 'Try again',
-                      onAction: () => setState(_load),
+                    child: Column(
+                      key: const Key('for-adults'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const AppEyebrow('For adults', icon: Icons.supervisor_account_outlined),
+                        const SizedBox(height: AppSpacing.sm),
+                        PolicyStatusCard(health: _health, error: _healthError, onOpenInsights: _openInsights),
+                      ],
                     ),
                   ),
                 ),
-            ];
-            if (snap.connectionState != ConnectionState.done) {
-              slivers.add(const SliverFillRemaining(
-                hasScrollBody: false,
-                child: AppLoadingState(message: 'Loading exercises...'),
-              ));
-            } else if (snap.hasError) {
-              slivers.add(SliverPadding(
-                padding: pad(top: AppSpacing.md, bottom: AppSpacing.xl),
-                sliver: SliverToBoxAdapter(
-                  child: AppStatusBanner.error(
-                    title: 'Exercises could not be loaded',
-                    message: describeError(snap.error!),
-                    actionLabel: 'Try again',
-                    icon: Icons.wifi_off_rounded,
-                    onAction: () => setState(_load),
-                  ),
-                ),
-              ));
-            } else {
-              slivers.addAll(_content(snap.data!, pad));
-            }
-            return CustomScrollView(slivers: slivers);
-          },
-        );
-      }),
+              );
+              return CustomScrollView(slivers: slivers);
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -271,7 +336,9 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
         if (items.any((e) => e.category == category)) ...[
           SliverPadding(
             padding: pad(top: AppSpacing.xl, bottom: AppSpacing.md),
-            sliver: SliverToBoxAdapter(child: AppSectionHeader(title: title, subtitle: subtitle, icon: icon)),
+            sliver: SliverToBoxAdapter(
+              child: AppSectionHeader(title: title, subtitle: subtitle, icon: icon),
+            ),
           ),
           SliverPadding(
             padding: pad(),
@@ -294,7 +361,7 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
             ),
           ),
         ],
-      const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
+      const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
     ];
   }
 }
@@ -335,15 +402,17 @@ class _Header extends StatelessWidget {
         ],
         Semantics(
           header: true,
-          child: Text('What would you like to practise?',
-              style: (compact ? text.headlineSmall : text.headlineMedium)?.copyWith(color: Colors.white)),
+          child: Text(
+            'What would you like to practise?',
+            style: (compact ? text.headlineSmall : text.headlineMedium)?.copyWith(color: Colors.white),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           compact
               ? 'Start with a letter. Words and shapes are further down.'
               : 'Start with a letter: watch how it is written, trace it, then write it on your own. '
-                  'Words and shapes are further down.',
+                    'Words and shapes are further down.',
           style: text.bodyLarge?.copyWith(color: AppColors.onNavyMuted),
         ),
       ],
@@ -364,7 +433,7 @@ class _Header extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   greeting,
-                  if (nextUp != null) ...[const SizedBox(height: AppSpacing.lg), nextUp!]
+                  if (nextUp != null) ...[const SizedBox(height: AppSpacing.lg), nextUp!],
                 ],
               ),
       ),
@@ -411,8 +480,10 @@ class _NextUpCard extends StatelessWidget {
                       width: 84,
                       height: 84,
                       padding: const EdgeInsets.all(8),
-                      decoration:
-                          BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(AppRadii.md)),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                      ),
                       child: LetterGlyph.of(exercise, showLines: true),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -421,11 +492,17 @@ class _NextUpCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppEyebrow(allDone ? 'All 26 practised today' : 'Next letter in a–z',
-                              color: AppColors.secondary),
+                          AppEyebrow(
+                            allDone ? 'All 26 practised today' : 'Next letter in a–z',
+                            color: AppColors.secondary,
+                          ),
                           const SizedBox(height: 2),
-                          Text(allDone ? 'Start again with $name' : 'Learn $name',
-                              style: text.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          Text(
+                            allDone ? 'Start again with $name' : 'Learn $name',
+                            style: text.titleLarge,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
                     ),
@@ -469,62 +546,69 @@ class ExerciseCard extends StatelessWidget {
     final label = exerciseLabel(exercise);
     final title = label.isEmpty ? exercise.prompt : label; // unknown metadata: the backend's own wording
     return Semantics(
-        button: true,
-        enabled: enabled,
-        label: '$title, level ${exercise.difficulty}${starting ? ', starting' : ''}',
-        child: ExcludeSemantics(
-          child: AppPressable(
-            enabled: enabled,
-            child: Material(
-              key: Key('exercise-card-${exercise.exerciseId}'),
-              color: AppColors.paper,
-              borderRadius: BorderRadius.circular(AppRadii.xl),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: enabled ? onTap : null,
-                child: Ink(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadii.xl),
-                    border: Border.all(
-                        color: starting ? AppColors.primary : AppColors.hairline, width: starting ? 2.5 : 1.5),
+      button: true,
+      enabled: enabled,
+      label: '$title, level ${exercise.difficulty}${starting ? ', starting' : ''}',
+      child: ExcludeSemantics(
+        child: AppPressable(
+          enabled: enabled,
+          child: Material(
+            key: Key('exercise-card-${exercise.exerciseId}'),
+            color: AppColors.paper,
+            borderRadius: BorderRadius.circular(AppRadii.xl),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: enabled ? onTap : null,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadii.xl),
+                  border: Border.all(
+                    color: starting ? AppColors.primary : AppColors.hairline,
+                    width: starting ? 2.5 : 1.5,
                   ),
-                  padding: const EdgeInsets.all(AppSpacing.sm + 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                              color: AppColors.bg.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(16)),
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          child: starting
-                              ? const Center(child: CircularProgressIndicator())
-                              : ShapePreview.strokes(
-                                  strokes: exercise.guideStrokes,
-                                  ascender: exercise.writingLines?.ascender,
-                                  baseline: exercise.writingLines?.baseline,
-                                  descender: exercise.writingLines?.descender,
-                                ),
+                ),
+                padding: const EdgeInsets.all(AppSpacing.sm + 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.bg.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(16),
                         ),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        child: starting
+                            ? const Center(child: CircularProgressIndicator())
+                            : ShapePreview.strokes(
+                                strokes: exercise.guideStrokes,
+                                ascender: exercise.writingLines?.ascender,
+                                baseline: exercise.writingLines?.baseline,
+                                descender: exercise.writingLines?.descender,
+                              ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(title, style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(starting ? 'Starting...' : 'Level ${exercise.difficulty}',
-                                style: text.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(title, style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            starting ? 'Starting...' : 'Level ${exercise.difficulty}',
+                            style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
                           ),
-                          const Icon(Icons.arrow_forward_rounded, color: AppColors.primary),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                        const Icon(Icons.arrow_forward_rounded, color: AppColors.primary),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ));
+        ),
+      ),
+    );
   }
 }

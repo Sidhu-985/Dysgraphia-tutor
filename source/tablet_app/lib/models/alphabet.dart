@@ -42,9 +42,9 @@ class PracticeGroup {
   const PracticeGroup(this.id, this.title, this.letters);
 
   List<String> lettersFor(LetterCase c) => [
-        for (final ch in lettersOf(c).split(''))
-          if (letters.contains(ch)) ch
-      ];
+    for (final ch in lettersOf(c).split(''))
+      if (letters.contains(ch)) ch,
+  ];
 }
 
 const List<PracticeGroup> kPracticeGroups = [

@@ -198,6 +198,15 @@ def _pick_diverse_alternative(repeated_action: int, recent_counts: dict[int, int
     return CONTINUE_NO_CHANGE if repeated_action != CONTINUE_NO_CHANGE else SHOW_HINT
 
 
+def _can_decrease(session: SessionContext) -> bool:
+    """True if DECREASE_DIFFICULTY would actually lower the level, i.e. the
+    session is above the lowest level available on its current track."""
+    from ..exercises import levels_in, track_of
+    levels = levels_in(track_of(session.current_exercise_id))
+    lowest = min(levels) if levels else settings.intervention.difficulty_min
+    return session.difficulty_level > lowest
+
+
 def apply_pedagogical_layer(
     proposed_action_id: int,
     session: SessionContext,
@@ -242,10 +251,16 @@ def apply_pedagogical_layer(
         attempts_at_current = session.retries_on_current_exercise
         # retries_on_current_exercise is reset to 0 on success, so it
         # counts the *current* run of failed attempts at this letter.
+        # Post-review fix (2026-11-26): never de-escalate when the learner
+        # is already at the lowest level of the current track. There the
+        # intervention controller keeps the same exercise, so the override
+        # would only replace a supportive action (hint, tracing mode, ...)
+        # with a no-op. The policy's own action is kept instead.
         if (current_eid
                 and attempts_at_current >= cfg.max_attempts_at_letter
                 and not is_letter_mastered(session, current_eid)
-                and action != DECREASE_DIFFICULTY):
+                and action != DECREASE_DIFFICULTY
+                and _can_decrease(session)):
             action = DECREASE_DIFFICULTY
             reason = (
                 f"repeated-failure de-escalation: learner has had "

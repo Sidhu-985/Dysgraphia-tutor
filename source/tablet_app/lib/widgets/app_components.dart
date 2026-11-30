@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'brand.dart';
 
 /// Small, shared building blocks used across screens so headings, panels and
 /// status messages look and behave the same everywhere. None of these hold
@@ -52,8 +53,10 @@ class AppSectionHeader extends StatelessWidget {
                 if (subtitle != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child:
-                        Text(subtitle!, style: text.bodyMedium?.copyWith(color: subtitleColor ?? AppColors.inkMuted)),
+                    child: Text(
+                      subtitle!,
+                      style: text.bodyMedium?.copyWith(color: subtitleColor ?? AppColors.inkMuted),
+                    ),
                   ),
               ],
             ),
@@ -156,44 +159,49 @@ class AppStatusBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.md),
           border: Border.all(color: fg.withValues(alpha: 0.25)),
         ),
-        child: LayoutBuilder(builder: (context, c) {
-          final body = Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Icon(icon ?? defaultIcon, color: fg, size: AppIconSize.md),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (title != null) Text(title!, style: text.titleSmall?.copyWith(color: fg)),
-                      Text(message, style: text.bodyMedium?.copyWith(color: fg)),
-                    ],
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final body = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Icon(icon ?? defaultIcon, color: fg, size: AppIconSize.md),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (title != null) Text(title!, style: text.titleSmall?.copyWith(color: fg)),
+                        Text(message, style: text.bodyMedium?.copyWith(color: fg)),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          );
-          if (action == null) return body;
-          // Narrow: the button goes under the text so neither is squeezed.
-          if (c.maxWidth < 420) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [body, action],
+              ],
             );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [Expanded(child: body), action],
-          );
-        }),
+            if (action == null) return body;
+            // Narrow: the button goes under the text so neither is squeezed.
+            if (c.maxWidth < 420) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [body, action],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: body),
+                action,
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -220,7 +228,11 @@ class AppLoadingState extends StatelessWidget {
               children: [
                 const SizedBox(width: 40, height: 40, child: CircularProgressIndicator(strokeWidth: 4)),
                 const SizedBox(height: AppSpacing.md),
-                Text(message, style: text.bodyLarge?.copyWith(color: AppColors.inkMuted), textAlign: TextAlign.center),
+                Text(
+                  message,
+                  style: text.bodyLarge?.copyWith(color: AppColors.inkMuted),
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           ),
@@ -249,17 +261,17 @@ class AppEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
-              child: Icon(icon, size: 36, color: AppColors.primary),
-            ),
+            // The one illustration style: a pen stroke on writing lines.
+            const SizedBox(width: 200, height: 56, child: AppStrokeMotif()),
             const SizedBox(height: AppSpacing.md),
             Text(title, style: text.titleMedium, textAlign: TextAlign.center),
             if (message != null) ...[
               const SizedBox(height: AppSpacing.xs),
-              Text(message!, style: text.bodyMedium?.copyWith(color: AppColors.inkMuted), textAlign: TextAlign.center),
+              Text(
+                message!,
+                style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+                textAlign: TextAlign.center,
+              ),
             ],
             if (action != null) ...[const SizedBox(height: AppSpacing.md), action!],
           ],
@@ -335,10 +347,13 @@ class AppStatTile extends StatelessWidget {
               children: [
                 Icon(icon, color: AppColors.secondary),
                 const SizedBox(height: AppSpacing.xs),
-                Text(value,
-                    style:
-                        const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1)),
-                FittedBox(child: Text(label, style: const TextStyle(fontSize: 16, color: AppColors.inkMuted))),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1),
+                ),
+                FittedBox(
+                  child: Text(label, style: const TextStyle(fontSize: 16, color: AppColors.inkMuted)),
+                ),
               ],
             ),
           ),
@@ -370,9 +385,15 @@ class AppStatTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(value,
-                      style: const TextStyle(
-                          fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1)),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink,
+                      height: 1.1,
+                    ),
+                  ),
                   Text(label, style: const TextStyle(fontSize: 16, color: AppColors.inkMuted)),
                 ],
               ),
@@ -393,25 +414,29 @@ class AppStatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      if (c.maxWidth < 560) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < stats.length; i++) ...[
-              if (i > 0) const SizedBox(width: AppSpacing.sm),
-              Expanded(child: AppStatTile(label: stats[i].$1, value: stats[i].$2, icon: stats[i].$3, compact: true)),
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth < 560) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppStatTile(label: stats[i].$1, value: stats[i].$2, icon: stats[i].$3, compact: true),
+                ),
+              ],
             ],
-          ],
+          );
+        }
+        return Wrap(
+          alignment: alignment,
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.md,
+          children: [for (final s in stats) AppStatTile(label: s.$1, value: s.$2, icon: s.$3)],
         );
-      }
-      return Wrap(
-        alignment: alignment,
-        spacing: AppSpacing.md,
-        runSpacing: AppSpacing.md,
-        children: [for (final s in stats) AppStatTile(label: s.$1, value: s.$2, icon: s.$3)],
-      );
-    });
+      },
+    );
   }
 }
 
@@ -449,7 +474,7 @@ class AppBarActionButton extends StatelessWidget {
       style: TextButton.styleFrom(
         foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
-        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontFamily: kAppFontFamily, fontSize: 17, fontWeight: FontWeight.w600),
       ),
       icon: Icon(icon),
       label: Text(label),
@@ -468,7 +493,8 @@ class AppStepIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Steps: ${[for (var i = 0; i < steps.length; i++) '${i + 1}. ${steps[i].$2}'].join(', ')}. '
+      label:
+          'Steps: ${[for (var i = 0; i < steps.length; i++) '${i + 1}. ${steps[i].$2}'].join(', ')}. '
           'You are on step ${current + 1}.',
       child: ExcludeSemantics(
         child: Wrap(
@@ -519,16 +545,22 @@ class _Step extends StatelessWidget {
             ),
             child: state < 0
                 ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
-                : Text('${index + 1}',
+                : Text(
+                    '${index + 1}',
                     style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: current ? AppColors.secondary : AppColors.inkMuted)),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: current ? AppColors.secondary : AppColors.inkMuted,
+                    ),
+                  ),
           ),
           const SizedBox(width: 6),
           Icon(icon, size: 18, color: fg),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fg)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fg),
+          ),
         ],
       ),
     );
@@ -548,10 +580,7 @@ class AppHeroBand extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: const BoxDecoration(color: AppColors.navy),
-      child: CustomPaint(
-        painter: const _HeroPainter(),
-        child: child,
-      ),
+      child: CustomPaint(painter: const _HeroPainter(), child: child),
     );
   }
 }
@@ -617,6 +646,7 @@ class AppPressable extends StatefulWidget {
 
 class _AppPressableState extends State<AppPressable> {
   bool _down = false;
+  bool _focused = false;
 
   void _set(bool v) {
     if (_down != v && mounted) setState(() => _down = v);
@@ -625,15 +655,46 @@ class _AppPressableState extends State<AppPressable> {
   @override
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
-    return Listener(
-      onPointerDown: widget.enabled ? (_) => _set(true) : null,
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _down && !reduced ? 0.97 : 1.0,
-        duration: AppMotion.fast,
-        curve: AppMotion.curve,
-        child: widget.child,
+    // A visible 2 px ring, offset from the control, when the control inside
+    // has keyboard focus (not on touch).
+    final ring = _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (f) {
+        if (mounted) setState(() => _focused = f);
+      },
+      child: Listener(
+        onPointerDown: widget.enabled ? (_) => _set(true) : null,
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down && !reduced ? 0.97 : 1.0,
+          duration: AppMotion.fast,
+          curve: AppMotion.curve,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              widget.child,
+              if (ring)
+                Positioned(
+                  left: -4,
+                  top: -4,
+                  right: -4,
+                  bottom: -4,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: const Key('focus-ring'),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.xl + 2),
+                        border: Border.all(color: AppColors.primary, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -654,8 +715,10 @@ class AppEyebrow extends StatelessWidget {
       children: [
         if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 6)],
         Flexible(
-          child: Text(text.toUpperCase(),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: color)),
+          child: Text(
+            text.toUpperCase(),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: color),
+          ),
         ),
       ],
     );

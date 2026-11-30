@@ -19,20 +19,20 @@ class ShapePreview extends StatelessWidget {
 
   /// Single-polyline template (original constructor, kept for compatibility).
   ShapePreview({super.key, required List<List<double>> template, this.color = AppColors.teal})
-      : guideStrokes = template.length >= 2 ? [template] : const [],
-        ascender = null,
-        baseline = null,
-        descender = null;
+    : guideStrokes = template.length >= 2 ? [template] : const [],
+      ascender = null,
+      baseline = null,
+      descender = null;
 
   /// Multi-stroke guide.
-  const ShapePreview.strokes(
-      {super.key,
-      required List<List<List<double>>> strokes,
-      this.color = AppColors.teal,
-      this.ascender,
-      this.baseline,
-      this.descender})
-      : guideStrokes = strokes;
+  const ShapePreview.strokes({
+    super.key,
+    required List<List<List<double>>> strokes,
+    this.color = AppColors.teal,
+    this.ascender,
+    this.baseline,
+    this.descender,
+  }) : guideStrokes = strokes;
 
   @override
   Widget build(BuildContext context) =>
@@ -52,8 +52,11 @@ class _ShapePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final all = [for (final s in strokes) ...s];
     if (all.length < 2 || size.isEmpty) return;
-    final fit =
-        TemplateFit.compute(fitPointsFor(all, ascender, baseline, descender: descender), size, templateScale: 1.6);
+    final fit = TemplateFit.compute(
+      fitPointsFor(all, ascender, baseline, descender: descender),
+      size,
+      templateScale: 1.6,
+    );
     if (ascender != null && baseline != null) {
       final line = Paint()
         ..color = AppColors.lavender.withAlpha(90)

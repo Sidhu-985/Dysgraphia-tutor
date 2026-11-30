@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import '../models/exercise.dart';
 import '../models/exercise_instruction.dart';
 import '../models/stroke_point.dart';
-import '../theme/app_theme.dart';
+import 'handwriting_painter.dart';
 import 'template_geometry.dart';
+
+export 'handwriting_painter.dart' show HandwritingPainter, InkModel;
 
 /// Captures raw stylus/touch input as strokes of [StrokePoint]s and draws
 /// them over the exercise guide.
@@ -64,25 +66,42 @@ class HandwritingCanvas extends StatefulWidget {
 }
 
 class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProviderStateMixin {
-  final List<List<StrokePoint>> _strokes = [];
-  List<StrokePoint> _currentStroke = [];
+  /// The ink. Pointer events change it and it repaints the canvas layer
+  /// directly; the widget is not rebuilt while the child writes.
+  final InkModel _ink = InkModel();
+  List<List<StrokePoint>> get _strokes => _ink.strokes;
+  List<StrokePoint> get _currentStroke => _ink.current;
+  set _currentStroke(List<StrokePoint> v) => _ink.current = v;
   int _nextStrokeId = 0;
   int? _activePointer;
   PointerDeviceKind? _activeKind;
   Duration? _attemptOrigin;
   final Set<String> _pointerKindsSeen = {};
-  Size _canvasSize = Size.zero;
-  bool _demoStatic = false;
 
-  late final AnimationController _demo = AnimationController(vsync: this, duration: const Duration(seconds: 3))
-    ..addListener(() => setState(() {}));
-  late final AnimationController _hint = AnimationController(vsync: this, duration: const Duration(seconds: 8))
-    ..addListener(() => setState(() {}));
+  /// Device kinds of strokes that were actually kept (completed), so a
+  /// rejected palm can be forgotten without forgetting a real touch stroke.
+  final Set<String> _keptKinds = {};
+  Size _canvasSize = Size.zero;
+  final ValueNotifier<bool> _demoStaticN = ValueNotifier(false);
+  bool get _demoStatic => _demoStaticN.value;
+  set _demoStatic(bool v) => _demoStaticN.value = v;
+
+  // The painter listens to these directly (CustomPainter `repaint:`), so a
+  // hint or demonstration repaints the canvas without rebuilding widgets.
+  late final AnimationController _demo = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+  late final AnimationController _hint = AnimationController(vsync: this, duration: const Duration(seconds: 8));
+
+  // Guide geometry, recomputed only when its inputs change.
+  Object? _fitKey;
+  List<List<Offset>>? _guide;
+  List<double>? _lineYs;
 
   @override
   void dispose() {
     _demo.dispose();
     _hint.dispose();
+    _demoStaticN.dispose();
+    _ink.dispose();
     super.dispose();
   }
 
@@ -104,40 +123,38 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
   }
 
   void clear() {
-    setState(() {
-      _strokes.clear();
-      _currentStroke = [];
-      _activePointer = null;
-    });
+    _strokes.clear();
+    _currentStroke = [];
+    _activePointer = null;
+    _ink.changed(strokesChanged: true);
     widget.onStrokesChanged(strokes);
   }
 
   void undoLastStroke() {
-    setState(() {
-      if (_currentStroke.isNotEmpty) {
-        _currentStroke = [];
-        _activePointer = null;
-      } else if (_strokes.isNotEmpty) {
-        _strokes.removeLast();
-      }
-    });
+    if (_currentStroke.isNotEmpty) {
+      _currentStroke = [];
+      _activePointer = null;
+    } else if (_strokes.isNotEmpty) {
+      _strokes.removeLast();
+    }
+    _ink.changed(strokesChanged: true);
     widget.onStrokesChanged(strokes);
   }
 
   /// Full reset for a new attempt: clears strokes and the time origin, so
   /// `t` restarts at 0 on the next pointer-down.
   void retry() {
-    setState(() {
-      _strokes.clear();
-      _currentStroke = [];
-      _nextStrokeId = 0;
-      _activePointer = null;
-      _attemptOrigin = null;
-      _pointerKindsSeen.clear();
-      _demo.value = 0;
-      _hint.value = 0;
-      _demoStatic = false;
-    });
+    _strokes.clear();
+    _currentStroke = [];
+    _nextStrokeId = 0;
+    _activePointer = null;
+    _attemptOrigin = null;
+    _pointerKindsSeen.clear();
+    _keptKinds.clear();
+    _demo.value = 0;
+    _hint.value = 0;
+    _demoStatic = false;
+    _ink.changed(strokesChanged: true);
     widget.onStrokesChanged(strokes);
   }
 
@@ -145,9 +162,9 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
   void playDemo({bool reducedMotion = false}) {
     if (reducedMotion) {
       // No moving dot: show the whole demonstrated path for 3 s instead.
-      setState(() => _demoStatic = true);
+      _demoStatic = true;
       Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _demoStatic = false);
+        if (mounted) _demoStatic = false;
       });
     } else {
       _demo.forward(from: 0);
@@ -189,13 +206,13 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
   }
 
   StrokePoint _point(PointerEvent e, {bool start = false}) => StrokePoint(
-        x: e.localPosition.dx,
-        y: e.localPosition.dy,
-        t: _t(e),
-        pressure: pressureOf(e),
-        strokeId: _nextStrokeId,
-        isStrokeStart: start,
-      );
+    x: e.localPosition.dx,
+    y: e.localPosition.dy,
+    t: _t(e),
+    pressure: pressureOf(e),
+    strokeId: _nextStrokeId,
+    isStrokeStart: start,
+  );
 
   void _onDown(PointerDownEvent e) {
     if (!widget.enabled) return;
@@ -203,6 +220,13 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
       // Palm rejection: a stylus wins over an in-progress touch stroke.
       if (_isStylus(e.kind) && _activeKind != null && !_isStylus(_activeKind!)) {
         _currentStroke = [];
+        // The rejected touch contributed no points, so it must not describe
+        // the attempt either: forget its device kind unless a kept stroke
+        // was drawn with it, and let the stylus start the clock when nothing
+        // has been kept yet.
+        final rejected = _kindName(_activeKind!);
+        if (!_keptKinds.contains(rejected)) _pointerKindsSeen.remove(rejected);
+        if (_keptKinds.isEmpty) _attemptOrigin = null;
       } else {
         return; // ignore extra fingers
       }
@@ -210,12 +234,15 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
     _activePointer = e.pointer;
     _activeKind = e.kind;
     _pointerKindsSeen.add(_kindName(e.kind));
-    setState(() => _currentStroke = [_point(e, start: true)]);
+    _currentStroke = [_point(e, start: true)];
+    _ink.changed();
   }
 
   void _onMove(PointerMoveEvent e) {
     if (e.pointer != _activePointer) return;
-    setState(() => _currentStroke = [..._currentStroke, _point(e)]);
+    // Append to the stroke buffer in place: no copy of the stroke per move.
+    _currentStroke.add(_point(e));
+    _ink.changed();
   }
 
   void _finishStroke() {
@@ -230,11 +257,11 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
       isStrokeStart: last.isStrokeStart,
       isStrokeEnd: true,
     );
-    setState(() {
-      _strokes.add([..._currentStroke, closed]);
-      _currentStroke = [];
-      _nextStrokeId += 1;
-    });
+    if (_activeKind != null) _keptKinds.add(_kindName(_activeKind!));
+    _strokes.add(_currentStroke..add(closed));
+    _currentStroke = [];
+    _nextStrokeId += 1;
+    _ink.changed(strokesChanged: true);
     widget.onStrokesChanged(strokes);
   }
 
@@ -247,230 +274,82 @@ class HandwritingCanvasState extends State<HandwritingCanvas> with TickerProvide
   void _onCancel(PointerCancelEvent e) {
     if (e.pointer != _activePointer) return;
     _activePointer = null;
-    setState(() => _currentStroke = []); // an OS-cancelled stroke is discarded, not completed
+    _currentStroke = []; // an OS-cancelled stroke is discarded, not completed
+    _ink.changed();
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
-      final strokes = guideStrokesFor(widget.templateStrokes, widget.referenceTemplate);
-      final all = [for (final s in strokes) ...s];
-      List<List<Offset>>? guide;
-      List<double>? lineYs;
-      if (all.length >= 2 && !_canvasSize.isEmpty) {
-        final wl = widget.writingLines;
-        final fit = TemplateFit.compute(
-            fitPointsFor(all, wl?.ascender, wl?.baseline, descender: wl?.descender), _canvasSize,
-            templateScale: widget.templateScale);
-        guide = [for (final s in strokes) fit.mapAll(s)];
-        if (wl != null) {
-          lineYs = [
-            for (final y in wl.all) fit.map([all.first[0], y]).dy
-          ];
-        }
-      }
-      return Semantics(
-        label: widget.semanticLabel,
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _onDown,
-          onPointerMove: _onMove,
-          onPointerUp: _onUp,
-          onPointerCancel: _onCancel,
-          child: CustomPaint(
-            size: Size.infinite,
-            painter: HandwritingPainter(
-              strokes: _strokes,
-              currentStroke: _currentStroke,
-              guideStrokes: guide,
-              writingLineYs: lineYs,
-              showGuide: guideVisibleFor(widget.mode),
-              hintProgress: _hint.isAnimating ? _hint.value : null,
-              demoProgress: _demoStatic ? 1.0 : (_demo.isAnimating ? _demo.value : null),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
+        _computeGuide();
+        return Semantics(
+          label: widget.semanticLabel,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _onDown,
+            onPointerMove: _onMove,
+            onPointerUp: _onUp,
+            onPointerCancel: _onCancel,
+            // Its own layer: ink repaints do not repaint the rest of the screen.
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: HandwritingPainter(
+                  ink: _ink,
+                  guideStrokes: _guide,
+                  writingLineYs: _lineYs,
+                  showGuide: guideVisibleFor(widget.mode),
+                  hint: _hint,
+                  demo: _demo,
+                  demoStatic: _demoStaticN,
+                ),
+              ),
             ),
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  /// Fits the guide to the canvas. Cached: the result is reused (same list
+  /// objects) until the template, the writing lines, the scale or the canvas
+  /// size changes, so the painter can tell that nothing moved.
+  void _computeGuide() {
+    final wl = widget.writingLines;
+    final key = (widget.templateStrokes, widget.referenceTemplate, wl, widget.templateScale, _canvasSize);
+    if (key == _fitKey) return;
+    _fitKey = key;
+    _guide = null;
+    _lineYs = null;
+    final strokes = guideStrokesFor(widget.templateStrokes, widget.referenceTemplate);
+    final all = [for (final s in strokes) ...s];
+    if (all.length >= 2 && !_canvasSize.isEmpty) {
+      final fit = TemplateFit.compute(
+        fitPointsFor(all, wl?.ascender, wl?.baseline, descender: wl?.descender),
+        _canvasSize,
+        templateScale: widget.templateScale,
       );
-    });
+      _guide = [for (final s in strokes) fit.mapAll(s)];
+      if (wl != null) {
+        _lineYs = [
+          for (final y in wl.all) fit.map([all.first[0], y]).dy,
+        ];
+      }
+    }
   }
 }
 
 /// Strokes to use as the guide: [templateStrokes] when every stroke has at
 /// least two points, otherwise the single [referenceTemplate] polyline.
 List<List<List<double>>> guideStrokesFor(
-    List<List<List<double>>>? templateStrokes, List<List<double>>? referenceTemplate) {
+  List<List<List<double>>>? templateStrokes,
+  List<List<double>>? referenceTemplate,
+) {
   if (templateStrokes != null && templateStrokes.isNotEmpty && templateStrokes.every((s) => s.length >= 2)) {
     return templateStrokes;
   }
   if (referenceTemplate != null && referenceTemplate.length >= 2) return [referenceTemplate];
   return const [];
-}
-
-class HandwritingPainter extends CustomPainter {
-  final List<List<StrokePoint>> strokes;
-  final List<StrokePoint> currentStroke;
-
-  /// Guide in canvas pixels, one list per pen stroke, in drawing order.
-  final List<List<Offset>>? guideStrokes;
-
-  /// Canvas y of the ascender, x-height and baseline (letters and words).
-  /// Drawn in both modes: they are writing lines, not the tracing guide.
-  final List<double>? writingLineYs;
-  final bool showGuide;
-  final double? hintProgress;
-  final double? demoProgress;
-
-  HandwritingPainter({
-    required this.strokes,
-    required this.currentStroke,
-    required this.guideStrokes,
-    this.writingLineYs,
-    required this.showGuide,
-    this.hintProgress,
-    this.demoProgress,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.paper);
-    final lines = writingLineYs;
-    if (lines == null) {
-      // Faint ruled lines give a writing-paper feel without competing with the
-      // guide (shapes). Letters and words get real writing lines instead.
-      final rule = Paint()
-        ..color = AppColors.creamDeep
-        ..strokeWidth = 1.5;
-      for (var y = size.height / 6; y < size.height; y += size.height / 6) {
-        canvas.drawLine(Offset(24, y), Offset(size.width - 24, y), rule);
-      }
-    }
-    if (lines != null && lines.length >= 3) {
-      // lined paper: solid ascender and baseline, dashed x-height (midline),
-      // and a lighter descender line when the backend sends one
-      final solid = Paint()
-        ..color = AppColors.lavender.withAlpha(110)
-        ..strokeWidth = 2.5;
-      canvas.drawLine(Offset(16, lines[0]), Offset(size.width - 16, lines[0]), solid);
-      canvas.drawLine(Offset(16, lines[2]), Offset(size.width - 16, lines[2]), solid..strokeWidth = 3.5);
-      final dash = Paint()
-        ..color = AppColors.lavender.withAlpha(110)
-        ..strokeWidth = 2;
-      for (var x = 16.0; x < size.width - 16; x += 22) {
-        canvas.drawLine(Offset(x, lines[1]), Offset(math.min(x + 12, size.width - 16), lines[1]), dash);
-      }
-      if (lines.length >= 4) {
-        final tail = Paint()
-          ..color = AppColors.lavender.withAlpha(70)
-          ..strokeWidth = 2;
-        canvas.drawLine(Offset(16, lines[3]), Offset(size.width - 16, lines[3]), tail);
-      }
-    }
-
-    final g = guideStrokes?.where((s) => s.length >= 2).toList();
-    if (g != null && g.isNotEmpty) {
-      if (showGuide || demoProgress != null || hintProgress != null) {
-        final guidePaint = Paint()
-          ..color = showGuide ? AppColors.guide : AppColors.guide.withAlpha(90)
-          ..strokeWidth = 14
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
-        for (final s in g) {
-          canvas.drawPath(_path(s), guidePaint);
-        }
-      }
-      if (hintProgress != null) _paintHint(canvas, g);
-      if (demoProgress != null) _paintDemo(canvas, g, demoProgress!);
-    }
-
-    final ink = Paint()
-      ..color = AppColors.ink
-      ..strokeWidth = 6
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    for (final stroke in [...strokes, currentStroke]) {
-      if (stroke.isEmpty) continue;
-      if (stroke.length == 1) {
-        canvas.drawCircle(Offset(stroke[0].x, stroke[0].y), 3.5, Paint()..color = AppColors.ink);
-        continue;
-      }
-      canvas.drawPath(_path(stroke.map((p) => Offset(p.x, p.y)).toList()), ink);
-    }
-  }
-
-  Path _path(List<Offset> pts) {
-    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (final p in pts.skip(1)) {
-      path.lineTo(p.dx, p.dy);
-    }
-    return path;
-  }
-
-  /// SHOW_HINT: a start dot on every stroke (numbered in drawing order when
-  /// there is more than one stroke) and direction arrows along each stroke.
-  void _paintHint(Canvas canvas, List<List<Offset>> g) {
-    final arrow = Paint()
-      ..color = AppColors.lavender
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final fractions = g.length == 1 ? const [0.2, 0.4, 0.6, 0.8] : const [0.35, 0.75];
-    for (final s in g) {
-      final walker = PolylineWalker(s);
-      for (final f in fractions) {
-        final (p, heading) = walker.at(f);
-        const len = 18.0;
-        final back = p - Offset(math.cos(heading), math.sin(heading)) * len;
-        final left = p - Offset(math.cos(heading - 0.5), math.sin(heading - 0.5)) * 12;
-        final right = p - Offset(math.cos(heading + 0.5), math.sin(heading + 0.5)) * 12;
-        canvas.drawLine(back, p, arrow);
-        canvas.drawLine(left, p, arrow);
-        canvas.drawLine(right, p, arrow);
-      }
-    }
-    for (var i = 0; i < g.length; i++) {
-      final start = g[i].first;
-      canvas.drawCircle(start, 16, Paint()..color = AppColors.startDot);
-      if (g.length == 1) {
-        canvas.drawCircle(start, 6, Paint()..color = Colors.white);
-      } else {
-        final tp = TextPainter(
-          text: TextSpan(
-              text: '${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, start - Offset(tp.width / 2, tp.height / 2));
-      }
-    }
-  }
-
-  /// REPLAY_STROKE_ANIMATION: the dot draws the strokes one after another,
-  /// in order. Time is shared out by stroke length.
-  void _paintDemo(Canvas canvas, List<List<Offset>> g, double f) {
-    final walkers = [for (final s in g) PolylineWalker(s)];
-    final total = walkers.fold<double>(0, (a, w) => a + w.length);
-    var remaining = f.clamp(0.0, 1.0) * total;
-    final trailPaint = Paint()
-      ..color = AppColors.teal.withAlpha(140)
-      ..strokeWidth = 8
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    Offset dot = g.first.first;
-    for (final w in walkers) {
-      if (w.length <= 0) continue;
-      final frac = (remaining / w.length).clamp(0.0, 1.0);
-      final trail = w.prefix(frac);
-      if (trail.length >= 2) canvas.drawPath(_path(trail), trailPaint);
-      dot = w.at(frac).$1;
-      remaining -= w.length;
-      if (remaining <= 0) break;
-    }
-    canvas.drawCircle(dot, 12, Paint()..color = AppColors.teal);
-  }
-
-  @override
-  bool shouldRepaint(covariant HandwritingPainter old) => true;
 }

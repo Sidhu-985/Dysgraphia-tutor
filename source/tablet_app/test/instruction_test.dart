@@ -26,19 +26,24 @@ import 'package:dysgraphia_tutor_tablet/widgets/handwriting_canvas.dart';
 
 const _line = [
   [0.0, 50.0],
-  [100.0, 50.0]
+  [100.0, 50.0],
 ];
 
-Exercise _ex(ExerciseCategory c, String? target,
-        {String id = 'x', String prompt = 'Backend prompt', List<List<List<double>>> strokes = const []}) =>
-    Exercise(
-        exerciseId: id,
-        prompt: prompt,
-        difficulty: 1,
-        referenceTemplate: _line,
-        category: c,
-        target: target,
-        templateStrokes: strokes);
+Exercise _ex(
+  ExerciseCategory c,
+  String? target, {
+  String id = 'x',
+  String prompt = 'Backend prompt',
+  List<List<List<double>>> strokes = const [],
+}) => Exercise(
+  exerciseId: id,
+  prompt: prompt,
+  difficulty: 1,
+  referenceTemplate: _line,
+  category: c,
+  target: target,
+  templateStrokes: strokes,
+);
 
 List<Exercise> _catalogue() {
   final raw = jsonDecode(File('test/fixtures/catalogue.json').readAsStringSync()) as List<dynamic>;
@@ -50,7 +55,10 @@ Map<String, dynamic> _catalogueJson(String id) {
   return raw.cast<Map<String, dynamic>>().firstWhere((e) => e['exercise_id'] == id);
 }
 
-Widget _host(Widget child) => MaterialApp(theme: buildAppTheme(), home: Scaffold(body: child));
+Widget _host(Widget child) => MaterialApp(
+  theme: buildAppTheme(),
+  home: Scaffold(body: child),
+);
 
 HandwritingPainter _painter(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.descendant(of: find.byType(HandwritingCanvas), matching: find.byType(CustomPaint)))
@@ -74,12 +82,18 @@ void main() {
 
     test('shapes use their name, or a generic sentence when it is missing', () {
       expect(
-          instructionFor(_ex(ExerciseCategory.shape, 'straight line'), 'tracing').headline, 'Trace the straight line.');
-      expect(instructionFor(_ex(ExerciseCategory.shape, 'zigzag'), 'free_writing').headline,
-          'Draw the zigzag in the writing area.');
+        instructionFor(_ex(ExerciseCategory.shape, 'straight line'), 'tracing').headline,
+        'Trace the straight line.',
+      );
+      expect(
+        instructionFor(_ex(ExerciseCategory.shape, 'zigzag'), 'free_writing').headline,
+        'Draw the zigzag in the writing area.',
+      );
       expect(instructionFor(_ex(ExerciseCategory.shape, null), 'tracing').headline, 'Trace the shape carefully.');
-      expect(instructionFor(_ex(ExerciseCategory.shape, ''), 'free_writing').headline,
-          'Draw the shape in the writing area.');
+      expect(
+        instructionFor(_ex(ExerciseCategory.shape, ''), 'free_writing').headline,
+        'Draw the shape in the writing area.',
+      );
     });
 
     test('tracing vs independent guidance follows the canvas rule', () {
@@ -97,8 +111,10 @@ void main() {
     test('whitespace around a target is ignored, inner spelling is not changed', () {
       expect(instructionFor(_ex(ExerciseCategory.letter, ' A '), 'tracing').headline, 'Trace the letter A.');
       expect(instructionFor(_ex(ExerciseCategory.word, '  SUN\n'), 'tracing').headline, 'Trace the word SUN.');
-      expect(instructionFor(_ex(ExerciseCategory.shape, '  figure   eight '), 'tracing').headline,
-          'Trace the figure eight.');
+      expect(
+        instructionFor(_ex(ExerciseCategory.shape, '  figure   eight '), 'tracing').headline,
+        'Trace the figure eight.',
+      );
     });
 
     test('malformed letter/word targets are never shown as a letter or word', () {
@@ -157,8 +173,11 @@ void main() {
       expect(ex.writingLines!.baseline, 70);
       expect(ex.writingLines!.descender, 100);
       expect(Exercise.fromJson(_catalogueJson('loop_medium')).writingLines, isNull);
-      expect(WritingLines.tryParse({'ascender': 90, 'x_height': 45, 'baseline': 10}), isNull,
-          reason: 'lines in the wrong order are rejected');
+      expect(
+        WritingLines.tryParse({'ascender': 90, 'x_height': 45, 'baseline': 10}),
+        isNull,
+        reason: 'lines in the wrong order are rejected',
+      );
     });
 
     test('older backend without the new fields still works', () {
@@ -183,8 +202,8 @@ void main() {
         'target': 5,
         'template_strokes': [
           [
-            [1, 2]
-          ]
+            [1, 2],
+          ],
         ],
       });
       expect(ex.category, ExerciseCategory.unknown);
@@ -199,8 +218,11 @@ void main() {
 
     test('catalogue has real letters, words and shapes', () {
       expect(catalogue.where((e) => e.category == ExerciseCategory.letter).length, 52);
-      expect(catalogue.where((e) => e.category == ExerciseCategory.word).map((e) => e.target).toList(),
-          ['TO', 'CAT', 'SUN']);
+      expect(catalogue.where((e) => e.category == ExerciseCategory.word).map((e) => e.target).toList(), [
+        'TO',
+        'CAT',
+        'SUN',
+      ]);
       expect(catalogue.where((e) => e.category == ExerciseCategory.shape).length, 5);
       expect(catalogue.any((e) => e.category == ExerciseCategory.unknown), isFalse);
     });
@@ -244,8 +266,9 @@ void main() {
         var k = 0;
         final letters = a.target!.split('');
         for (var i = 0; i < letters.length; i++) {
-          final glyph =
-              catalogue.firstWhere((e) => e.category == ExerciseCategory.letter && e.target == letters[i]).guideStrokes;
+          final glyph = catalogue
+              .firstWhere((e) => e.category == ExerciseCategory.letter && e.target == letters[i])
+              .guideStrokes;
           for (final s in glyph) {
             final w = a.guideStrokes[k++];
             expect(w.length, s.length, reason: '${a.target} letter ${letters[i]}');
@@ -265,15 +288,21 @@ void main() {
     testWidgets('independent mode hides the canvas guide; tracing shows every stroke', (tester) async {
       final ex = Exercise.fromJson(_catalogueJson('letter_upper_e'));
       for (final mode in ['tracing', 'free_writing']) {
-        await tester.pumpWidget(_host(SizedBox(
-            width: 600,
-            height: 400,
-            child: HandwritingCanvas(
+        await tester.pumpWidget(
+          _host(
+            SizedBox(
+              width: 600,
+              height: 400,
+              child: HandwritingCanvas(
                 key: ValueKey(mode),
                 referenceTemplate: ex.referenceTemplate,
                 templateStrokes: ex.guideStrokes,
                 mode: mode,
-                onStrokesChanged: (_) {}))));
+                onStrokesChanged: (_) {},
+              ),
+            ),
+          ),
+        );
         final p = _painter(tester);
         expect(p.showGuide, mode == 'tracing');
         expect(p.guideStrokes!.length, 4, reason: 'E is drawn as 4 separate strokes, not one joined line');
@@ -290,16 +319,22 @@ void main() {
       for (final id in ['letter_lower_c', 'letter_upper_c', 'loop_medium']) {
         final ex = Exercise.fromJson(_catalogueJson(id));
         for (final mode in ['tracing', 'free_writing']) {
-          await tester.pumpWidget(_host(SizedBox(
-              width: 800,
-              height: 500,
-              child: HandwritingCanvas(
+          await tester.pumpWidget(
+            _host(
+              SizedBox(
+                width: 800,
+                height: 500,
+                child: HandwritingCanvas(
                   key: ValueKey('$id$mode'),
                   referenceTemplate: ex.referenceTemplate,
                   templateStrokes: ex.guideStrokes,
                   writingLines: ex.writingLines,
                   mode: mode,
-                  onStrokesChanged: (_) {}))));
+                  onStrokesChanged: (_) {},
+                ),
+              ),
+            ),
+          );
           final p = _painter(tester);
           heights[id] = guideHeight(p);
           if (id == 'loop_medium') {
@@ -313,13 +348,23 @@ void main() {
           }
         }
       }
-      expect(heights['letter_lower_c']! < 0.65 * heights['letter_upper_c']!, isTrue,
-          reason: 'c must not look like C: ${heights['letter_lower_c']} vs ${heights['letter_upper_c']}');
+      expect(
+        heights['letter_lower_c']! < 0.65 * heights['letter_upper_c']!,
+        isTrue,
+        reason: 'c must not look like C: ${heights['letter_lower_c']} vs ${heights['letter_upper_c']}',
+      );
     });
 
     testWidgets('instruction card shows headline and guidance without the internal id', (tester) async {
       final ex = Exercise.fromJson(_catalogueJson('word_cat'));
-      await tester.pumpWidget(_host(SizedBox(width: 900, child: ExerciseDisplay(exercise: ex, mode: 'tracing'))));
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 900,
+            child: ExerciseDisplay(exercise: ex, mode: 'tracing'),
+          ),
+        ),
+      );
       expect(find.text('Trace the word CAT.'), findsOneWidget);
       expect(find.text('Follow the guide in the writing area.'), findsOneWidget);
       expect(find.textContaining('word_cat'), findsNothing);
@@ -341,34 +386,34 @@ void main() {
   // ------------------------------------------------------------------ C. transitions
   group('exercise transition after an intervention', () {
     Map<String, dynamic> attemptResponse(Map<String, dynamic> next, String mode, String type) => {
-          'session_id': 's',
-          'attempt_id': 'a',
-          'exercise_id': 'letter_upper_a',
-          'quality_score': 0.8,
-          'static_features': <String, dynamic>{},
-          'dynamic_features': <String, dynamic>{},
-          'state_vector': List<double>.filled(12, 0.5),
-          'safety': {
-            'raw_action_id': 1,
-            'raw_action_name': 'INCREASE_DIFFICULTY',
-            'safe_action_id': 1,
-            'safe_action_name': 'INCREASE_DIFFICULTY',
-            'overridden': false,
-            'reasons': <String>[],
-          },
-          'intervention': {
-            'action_id': 1,
-            'action_name': 'INCREASE_DIFFICULTY',
-            'type': type,
-            'message': 'Great work!',
-            'params': <String, dynamic>{},
-          },
-          'reward': 1.0,
-          'reward_components': <String, dynamic>{},
-          'next_exercise': next,
-          'session_summary': <String, dynamic>{},
-          'presentation': {'difficulty_level': next['difficulty'], 'template_scale': 1.0, 'mode': mode},
-        };
+      'session_id': 's',
+      'attempt_id': 'a',
+      'exercise_id': 'letter_upper_a',
+      'quality_score': 0.8,
+      'static_features': <String, dynamic>{},
+      'dynamic_features': <String, dynamic>{},
+      'state_vector': List<double>.filled(12, 0.5),
+      'safety': {
+        'raw_action_id': 1,
+        'raw_action_name': 'INCREASE_DIFFICULTY',
+        'safe_action_id': 1,
+        'safe_action_name': 'INCREASE_DIFFICULTY',
+        'overridden': false,
+        'reasons': <String>[],
+      },
+      'intervention': {
+        'action_id': 1,
+        'action_name': 'INCREASE_DIFFICULTY',
+        'type': type,
+        'message': 'Great work!',
+        'params': <String, dynamic>{},
+      },
+      'reward': 1.0,
+      'reward_components': <String, dynamic>{},
+      'next_exercise': next,
+      'session_summary': <String, dynamic>{},
+      'presentation': {'difficulty_level': next['difficulty'], 'template_scale': 1.0, 'mode': mode},
+    };
 
     Future<void> drawAndSubmit(WidgetTester tester) async {
       final canvas = find.byType(HandwritingCanvas);
@@ -392,18 +437,21 @@ void main() {
       ];
       var calls = 0;
       final api = ApiService(
-          baseUrl: 'http://test',
-          client: MockClient((req) async => http.Response(jsonEncode(responses[calls++]), 200)));
-      await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
-        home: WritingScreen(
-          api: api,
-          sessionId: 's',
-          childId: 'P-0001',
-          initialExercise: Exercise.fromJson(_catalogueJson('letter_upper_a')),
-          onSessionEnded: () {},
+        baseUrl: 'http://test',
+        client: MockClient((req) async => http.Response(jsonEncode(responses[calls++]), 200)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: WritingScreen(
+            api: api,
+            sessionId: 's',
+            childId: 'P-0001',
+            initialExercise: Exercise.fromJson(_catalogueJson('letter_upper_a')),
+            onSessionEnded: () {},
+          ),
         ),
-      ));
+      );
       expect(find.text('Trace the letter A.'), findsOneWidget);
       expect(_painter(tester).guideStrokes!.length, 3);
       expect(_painter(tester).showGuide, isTrue);

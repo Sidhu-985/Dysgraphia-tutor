@@ -26,55 +26,56 @@ import 'package:dysgraphia_tutor_tablet/widgets/handwriting_canvas.dart';
 import 'package:dysgraphia_tutor_tablet/widgets/score_chart.dart';
 import 'package:dysgraphia_tutor_tablet/widgets/template_geometry.dart';
 
-Widget _host(Widget child) => MaterialApp(theme: buildAppTheme(), home: Scaffold(body: child));
+Widget _host(Widget child) => MaterialApp(
+  theme: buildAppTheme(),
+  home: Scaffold(body: child),
+);
 
 Map<String, dynamic> _attemptJson({double quality = 0.82, String type = 'continue'}) => {
-      'session_id': 's',
-      'attempt_id': 'a',
-      'exercise_id': 'line_easy',
-      'quality_score': quality,
-      'static_features': <String, dynamic>{},
-      'dynamic_features': <String, dynamic>{},
-      'state_vector': List<double>.filled(12, 0.5),
-      'safety': {
-        'raw_action_id': 9,
-        'raw_action_name': 'CONTINUE_NO_CHANGE',
-        'safe_action_id': 9,
-        'safe_action_name': 'CONTINUE_NO_CHANGE',
-        'overridden': false,
-        'reasons': <String>[],
-      },
-      'intervention': {
-        'action_id': 9,
-        'action_name': 'CONTINUE_NO_CHANGE',
-        'type': type,
-        'message': 'Keep going!',
-        'params': <String, dynamic>{},
-      },
-      'reward': 1.0,
-      'reward_components': <String, dynamic>{},
-      'next_exercise': {
-        'exercise_id': 'line_easy',
-        'prompt': 'Trace the straight line',
-        'difficulty': 0,
-        'reference_template': [
-          [0.0, 50.0],
-          [100.0, 50.0]
-        ],
-      },
-      'session_summary': <String, dynamic>{},
-      'presentation': {'difficulty_level': 0, 'template_scale': 1.25, 'mode': 'free_writing'},
-    };
+  'session_id': 's',
+  'attempt_id': 'a',
+  'exercise_id': 'line_easy',
+  'quality_score': quality,
+  'static_features': <String, dynamic>{},
+  'dynamic_features': <String, dynamic>{},
+  'state_vector': List<double>.filled(12, 0.5),
+  'safety': {
+    'raw_action_id': 9,
+    'raw_action_name': 'CONTINUE_NO_CHANGE',
+    'safe_action_id': 9,
+    'safe_action_name': 'CONTINUE_NO_CHANGE',
+    'overridden': false,
+    'reasons': <String>[],
+  },
+  'intervention': {
+    'action_id': 9,
+    'action_name': 'CONTINUE_NO_CHANGE',
+    'type': type,
+    'message': 'Keep going!',
+    'params': <String, dynamic>{},
+  },
+  'reward': 1.0,
+  'reward_components': <String, dynamic>{},
+  'next_exercise': {
+    'exercise_id': 'line_easy',
+    'prompt': 'Trace the straight line',
+    'difficulty': 0,
+    'reference_template': [
+      [0.0, 50.0],
+      [100.0, 50.0],
+    ],
+  },
+  'session_summary': <String, dynamic>{},
+  'presentation': {'difficulty_level': 0, 'template_scale': 1.25, 'mode': 'free_writing'},
+};
 
 void main() {
   group('HandwritingCanvas capture', () {
     testWidgets('uses device event timestamps and null pressure for touch', (tester) async {
       List<List<StrokePoint>> captured = [];
-      await tester.pumpWidget(_host(SizedBox(
-        width: 400,
-        height: 300,
-        child: HandwritingCanvas(onStrokesChanged: (s) => captured = s),
-      )));
+      await tester.pumpWidget(
+        _host(SizedBox(width: 400, height: 300, child: HandwritingCanvas(onStrokesChanged: (s) => captured = s))),
+      );
       final origin = tester.getTopLeft(find.byType(HandwritingCanvas));
       final g = await tester.startGesture(origin + const Offset(10, 10), kind: PointerDeviceKind.touch);
       await g.moveTo(origin + const Offset(20, 12), timeStamp: const Duration(milliseconds: 16));
@@ -94,11 +95,9 @@ void main() {
 
     testWidgets('a tap is kept as a one-point stroke', (tester) async {
       List<List<StrokePoint>> captured = [];
-      await tester.pumpWidget(_host(SizedBox(
-        width: 400,
-        height: 300,
-        child: HandwritingCanvas(onStrokesChanged: (s) => captured = s),
-      )));
+      await tester.pumpWidget(
+        _host(SizedBox(width: 400, height: 300, child: HandwritingCanvas(onStrokesChanged: (s) => captured = s))),
+      );
       final g = await tester.startGesture(tester.getCenter(find.byType(HandwritingCanvas)));
       await g.up();
       await tester.pump();
@@ -108,11 +107,9 @@ void main() {
 
     testWidgets('a second finger does not draw while the first is down', (tester) async {
       List<List<StrokePoint>> captured = [];
-      await tester.pumpWidget(_host(SizedBox(
-        width: 400,
-        height: 300,
-        child: HandwritingCanvas(onStrokesChanged: (s) => captured = s),
-      )));
+      await tester.pumpWidget(
+        _host(SizedBox(width: 400, height: 300, child: HandwritingCanvas(onStrokesChanged: (s) => captured = s))),
+      );
       final o = tester.getTopLeft(find.byType(HandwritingCanvas));
       final a = await tester.startGesture(o + const Offset(10, 10), pointer: 1);
       final b = await tester.startGesture(o + const Offset(200, 200), pointer: 2);
@@ -138,7 +135,7 @@ void main() {
   group('TemplateFit', () {
     final line = [
       [0.0, 50.0],
-      [100.0, 50.0]
+      [100.0, 50.0],
     ];
 
     test('centres the template and scales it with the canvas', () {
@@ -173,12 +170,13 @@ void main() {
 
   group('ProgressBody shows only recorded data', () {
     SessionSummary summary(List<double> scores) => SessionSummary(
-        sessionId: 's',
-        attemptCount: scores.length,
-        scoreHistory: scores,
-        difficultyLevel: 0,
-        breakCount: 1,
-        ended: false);
+      sessionId: 's',
+      attemptCount: scores.length,
+      scoreHistory: scores,
+      difficultyLevel: 0,
+      breakCount: 1,
+      ended: false,
+    );
 
     testWidgets('no attempts', (tester) async {
       await tester.pumpWidget(_host(ProgressBody(summary: summary([]))));
@@ -202,18 +200,21 @@ void main() {
   group('BreakScreen', () {
     Future<bool?> openBreak(WidgetTester tester, Future<void> Function() act) async {
       bool? result;
-      await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
-        home: Builder(
-          builder: (ctx) => ElevatedButton(
-            onPressed: () async {
-              result = await Navigator.of(ctx)
-                  .push<bool>(MaterialPageRoute(builder: (_) => const BreakScreen(durationSeconds: 3)));
-            },
-            child: const Text('open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Builder(
+            builder: (ctx) => ElevatedButton(
+              onPressed: () async {
+                result = await Navigator.of(
+                  ctx,
+                ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const BreakScreen(durationSeconds: 3)));
+              },
+              child: const Text('open'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

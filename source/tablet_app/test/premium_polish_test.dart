@@ -49,27 +49,36 @@ Map<String, dynamic> _attempt({String type = 'continue', String? source = 'rule_
         'overridden': over,
         'reasons': <String>[],
       },
-      'intervention': {'action_id': 9, 'action_name': 'X', 'type': type, 'message': 'Keep going!', 'params': {}},
+      'intervention': {
+        'action_id': 9,
+        'action_name': 'X',
+        'type': type,
+        'message': 'Keep going!',
+        'params': <String, dynamic>{},
+      },
       'reward': 0.0,
       'reward_components': <String, dynamic>{},
       'next_exercise': _exJson('letter_upper_a'),
       'session_summary': <String, dynamic>{},
       'presentation': {'difficulty_level': 1, 'template_scale': 1.0, 'mode': 'tracing'},
-      if (source != null) 'decision_source': source,
+      'decision_source': ?source,
       'safety_overridden': over,
     };
 
 ApiService _dashboardApi() => ApiService(
-      baseUrl: 'http://fake',
-      client: MockClient((req) async => req.url.path == '/exercises'
-          ? http.Response(_fixture(), 200)
-          : http.Response(
-              jsonEncode({
-                'status': 'ok',
-                'policy': {'policy_mode': 'rule_based_fallback'}
-              }),
-              200)),
-    );
+  baseUrl: 'http://fake',
+  client: MockClient(
+    (req) async => req.url.path == '/exercises'
+        ? http.Response(_fixture(), 200)
+        : http.Response(
+            jsonEncode({
+              'status': 'ok',
+              'policy': {'policy_mode': 'rule_based_fallback'},
+            }),
+            200,
+          ),
+  ),
+);
 
 void _size(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -78,11 +87,11 @@ void _size(WidgetTester tester, Size size) {
 }
 
 Widget _scaled(Widget child, double scale) => Builder(
-      builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-        child: child,
-      ),
-    );
+  builder: (context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+    child: child,
+  ),
+);
 
 void main() {
   group('LetterGlyph', () {
@@ -94,8 +103,15 @@ void main() {
     });
 
     testWidgets('falls back to text only when there are no usable strokes', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-          home: SizedBox(width: 100, height: 120, child: LetterGlyph(strokes: [], lines: null, fallbackText: 'q'))));
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: SizedBox(
+            width: 100,
+            height: 120,
+            child: LetterGlyph(strokes: [], lines: null, fallbackText: 'q'),
+          ),
+        ),
+      );
       expect(find.text('q'), findsOneWidget);
     });
   });
@@ -104,9 +120,12 @@ void main() {
     testWidgets('suggests the first letter not practised in this run, and opens it', (tester) async {
       _size(tester, const Size(1280, 900));
       final log = PracticeLog();
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: buildAppTheme(),
-          home: ExerciseSelectionScreen(api: _dashboardApi(), childId: 'P-1', practiceLog: log)));
+          home: ExerciseSelectionScreen(api: _dashboardApi(), childId: 'P-1', practiceLog: log),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Learn small a'), findsOneWidget);
 
@@ -127,9 +146,12 @@ void main() {
       for (final c in kLowercaseLetters.split('')) {
         log.record('letter_lower_$c');
       }
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: buildAppTheme(),
-          home: ExerciseSelectionScreen(api: _dashboardApi(), childId: 'P-1', practiceLog: log)));
+          home: ExerciseSelectionScreen(api: _dashboardApi(), childId: 'P-1', practiceLog: log),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('All 26 practised today'.toUpperCase()), findsOneWidget);
       expect(find.text('Start again with small a'), findsOneWidget);
@@ -137,22 +159,29 @@ void main() {
   });
 
   group('writing instrument', () {
-    Future<void> pump(WidgetTester tester, List<Map<String, dynamic>> responses,
-        {Size size = const Size(1280, 800)}) async {
+    Future<void> pump(
+      WidgetTester tester,
+      List<Map<String, dynamic>> responses, {
+      Size size = const Size(1280, 800),
+    }) async {
       _size(tester, size);
       var i = 0;
       final api = ApiService(
-          baseUrl: 'http://t', client: MockClient((req) async => http.Response(jsonEncode(responses[i++]), 200)));
-      await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
-        home: WritingScreen(
-          api: api,
-          sessionId: 's',
-          childId: 'P-1',
-          initialExercise: Exercise.fromJson(_exJson('letter_upper_a')),
-          onSessionEnded: () {},
+        baseUrl: 'http://t',
+        client: MockClient((req) async => http.Response(jsonEncode(responses[i++]), 200)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: WritingScreen(
+            api: api,
+            sessionId: 's',
+            childId: 'P-1',
+            initialExercise: Exercise.fromJson(_exJson('letter_upper_a')),
+            onSessionEnded: () {},
+          ),
         ),
-      ));
+      );
       await tester.pump();
     }
 
@@ -213,9 +242,14 @@ void main() {
   group('feedback sections and decision badge', () {
     Future<void> pump(WidgetTester tester, Map<String, dynamic> json) async {
       _size(tester, const Size(1280, 800));
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           theme: buildAppTheme(),
-          home: Scaffold(body: FeedbackOverlay(result: AttemptResult.fromJson(json), onDismiss: () {}))));
+          home: Scaffold(
+            body: FeedbackOverlay(result: AttemptResult.fromJson(json), onDismiss: () {}),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -254,7 +288,8 @@ void main() {
   testWidgets('summary "Choose another exercise" returns to the dashboard route', (tester) async {
     final api = ApiService(
       baseUrl: 'http://t',
-      client: MockClient((req) async => http.Response(
+      client: MockClient(
+        (req) async => http.Response(
           jsonEncode({
             'session_id': 's',
             'attempt_count': 2,
@@ -263,16 +298,30 @@ void main() {
             'break_count': 0,
             'ended': true,
           }),
-          200)),
+          200,
+        ),
+      ),
     );
     final nav = GlobalKey<NavigatorState>();
-    await tester
-        .pumpWidget(MaterialApp(navigatorKey: nav, theme: buildAppTheme(), home: const Scaffold(body: Text('home'))));
-    nav.currentState!.push(MaterialPageRoute(
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: nav,
+        theme: buildAppTheme(),
+        home: const Scaffold(body: Text('home')),
+      ),
+    );
+    nav.currentState!.push(
+      MaterialPageRoute<void>(
         settings: const RouteSettings(name: kExercisesRouteName),
-        builder: (_) => const Scaffold(body: Text('dashboard stand-in'))));
-    nav.currentState!.push(MaterialPageRoute(builder: (_) => const Scaffold(body: Text('letter page stand-in'))));
-    nav.currentState!.push(MaterialPageRoute(builder: (_) => CompletionScreen(api: api, sessionId: 's')));
+        builder: (_) => const Scaffold(body: Text('dashboard stand-in')),
+      ),
+    );
+    nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('letter page stand-in'))));
+    nav.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => CompletionScreen(api: api, sessionId: 's'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('choose-another')));
     await tester.pumpAndSettle();
@@ -286,16 +335,19 @@ void main() {
     for (final scale in const [1.3, 1.6]) {
       testWidgets('dashboard and writing screen at ${scale}x text on a 390 dp phone', (tester) async {
         _size(tester, const Size(390, 844));
-        await tester.pumpWidget(MaterialApp(
-          theme: buildAppTheme(),
-          home: _scaled(ExerciseSelectionScreen(api: _dashboardApi(), childId: 'P-1'), scale),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(),
+            home: _scaled(ExerciseSelectionScreen(api: _dashboardApi(), childId: 'P-1'), scale),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'dashboard at ${scale}x');
 
-        await tester.pumpWidget(MaterialApp(
-          theme: buildAppTheme(),
-          home: _scaled(
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(),
+            home: _scaled(
               WritingScreen(
                 api: _dashboardApi(),
                 sessionId: 's',
@@ -303,8 +355,10 @@ void main() {
                 initialExercise: Exercise.fromJson(_exJson('letter_lower_a')),
                 onSessionEnded: () {},
               ),
-              scale),
-        ));
+              scale,
+            ),
+          ),
+        );
         await tester.pump();
         expect(tester.takeException(), isNull, reason: 'writing screen at ${scale}x');
         expect(tester.getSize(find.byType(HandwritingCanvas)).height, greaterThan(200));

@@ -130,3 +130,20 @@ ExerciseInstruction instructionFor(Exercise ex, String mode, {int retryIndex = 0
     isFallback: true,
   );
 }
+
+/// Readable name for a backend exercise id when only the id is known
+/// (session summaries), worded like [exerciseLabel]: "letter_lower_a" ->
+/// "Letter a", "letter_upper_q" -> "Letter Q", "word_sun" -> "Word SUN",
+/// "loop_medium" -> "Loop medium". Other ids are shown as they are, with
+/// underscores as spaces.
+String exerciseIdLabel(String id) {
+  final letter = RegExp(r'^letter_(lower|upper)_([a-z])$').firstMatch(id);
+  if (letter != null) {
+    final ch = letter.group(2)!;
+    return 'Letter ${letter.group(1) == 'upper' ? ch.toUpperCase() : ch}';
+  }
+  final word = RegExp(r'^word_([a-z]+)$').firstMatch(id);
+  if (word != null) return 'Word ${word.group(1)!.toUpperCase()}';
+  final plain = id.replaceAll('_', ' ').trim();
+  return plain.isEmpty ? id : '${plain[0].toUpperCase()}${plain.substring(1)}';
+}

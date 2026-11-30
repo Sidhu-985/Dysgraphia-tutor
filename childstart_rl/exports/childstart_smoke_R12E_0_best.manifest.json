@@ -1,0 +1,7 @@
+{
+ "source_run": "smoke_R12E_0",
+ "which": "best",
+ "sha256": "371501b33a5eafa80802e0dfb1483ac8080abb761ffd1f1fc5002fe9ae62f82b",
+ "format": "main-project double_dqn_agent.save()",
+ "note": "SIMULATION-trained policy; not validated on real children. Must pass the backend behavioural gate before it makes live decisions."
+}

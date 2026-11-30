@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../demo/demo_shell.dart';
+
+import '../models/learner_journal.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_components.dart';
+import '../widgets/brand.dart';
+import '../widgets/journal_widgets.dart';
 import 'exercise_selection_screen.dart';
+import 'learner_progress_screen.dart';
+import 'tutor_insights_screen.dart';
 
 /// Home screen. Explains in one glance what the app does, then the
 /// supervising adult enters the learner's pseudonymous code and continues to
@@ -39,67 +46,148 @@ class _SessionScreenState extends State<SessionScreen> {
       return;
     }
     setState(() => _fieldError = null);
-    Navigator.of(context).push(MaterialPageRoute(
-      settings: const RouteSettings(name: kExercisesRouteName),
-      builder: (_) => ExerciseSelectionScreen(api: widget.api, childId: code),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: kExercisesRouteName),
+        builder: (_) => ExerciseSelectionScreen(api: widget.api, childId: code),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final journal = JournalScope.maybeOf(context);
     return Scaffold(
-      body: LayoutBuilder(builder: (context, c) {
-        final wide = c.maxWidth >= AppLayout.wideBreakpoint;
-        final gutter = AppSpacing.gutter(c.maxWidth);
-        final form = _StartPanel(
-          controller: _childIdController,
-          fieldError: _fieldError,
-          onStart: _start,
-        );
-        Widget constrained(Widget child, {EdgeInsets? padding}) => Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: AppLayout.maxContentWidth),
-                child: Padding(padding: padding ?? EdgeInsets.symmetric(horizontal: gutter), child: child),
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final wide = c.maxWidth >= AppLayout.wideBreakpoint;
+          final gutter = AppSpacing.gutter(c.maxWidth);
+          final form = _StartPanel(controller: _childIdController, fieldError: _fieldError, onStart: _start);
+          Widget constrained(Widget child, {EdgeInsets? padding}) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppLayout.maxContentWidth),
+              child: Padding(
+                padding: padding ?? EdgeInsets.symmetric(horizontal: gutter),
+                child: child,
               ),
-            );
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppHeroBand(
-                child: SafeArea(
-                  bottom: false,
-                  child: constrained(
-                    padding: EdgeInsets.fromLTRB(
-                        gutter, wide ? AppSpacing.xxl : AppSpacing.lg, gutter, wide ? AppSpacing.xxl : AppSpacing.xl),
-                    wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              const Expanded(flex: 6, child: _Story(wide: true)),
-                              const SizedBox(width: AppSpacing.xxl),
-                              Expanded(flex: 5, child: form),
-                            ],
-                          )
-                        : const _Story(wide: false),
+            ),
+          );
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppHeroBand(
+                  child: SafeArea(
+                    bottom: false,
+                    child: constrained(
+                      padding: EdgeInsets.fromLTRB(
+                        gutter,
+                        wide ? AppSpacing.xl : AppSpacing.lg,
+                        gutter,
+                        wide ? AppSpacing.xxl : AppSpacing.xl,
+                      ),
+                      wide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  flex: 7,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const _Story(wide: true),
+                                      const SizedBox(height: AppSpacing.lg),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 620),
+                                        child: _StartPanel(
+                                          controller: _childIdController,
+                                          fieldError: _fieldError,
+                                          onStart: _start,
+                                          compact: true,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xl),
+                                const Expanded(flex: 4, child: ProductPreview()),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const _Story(wide: false),
+                                const SizedBox(height: AppSpacing.lg),
+                                // The start action comes before the preview on small screens.
+                                form,
+                              ],
+                            ),
+                    ),
                   ),
                 ),
-              ),
-              if (!wide) constrained(form, padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, 0)),
-              constrained(
-                const _HowItWorks(),
-                padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xl, gutter, AppSpacing.xxl),
-              ),
-            ],
-          ),
-        );
-      }),
+                if (!wide)
+                  constrained(
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: const ProductPreview(),
+                      ),
+                    ),
+                    padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xl, gutter, 0),
+                  ),
+                // Real activity from this run, only when there is some.
+                if (journal != null && !journal.isEmpty)
+                  constrained(
+                    _ThisRun(journal: journal, api: widget.api),
+                    padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xl, gutter, 0),
+                  ),
+                constrained(
+                  const _HowItWorks(),
+                  padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xl, gutter, AppSpacing.lg),
+                ),
+                constrained(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        TextButton.icon(
+                          key: const Key('home-insights'),
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).push(MaterialPageRoute<void>(builder: (_) => TutorInsightsScreen(api: widget.api))),
+                          icon: const Icon(Icons.supervisor_account_outlined),
+                          label: const Text('For adults: tutor insights'),
+                        ),
+                        // Not offered inside the demo itself.
+                        if (!DemoScope.isDemo(context))
+                          TextButton.icon(
+                            key: const Key('open-demo'),
+                            onPressed: () => Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).push(MaterialPageRoute<void>(builder: (_) => const DemoShell(autoTour: true))),
+                            icon: const Icon(Icons.play_circle_outline_rounded),
+                            label: const Text('For evaluators: guided demo (synthetic data)'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.xxl),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-/// Product mark, name, one-line promise and who it is for. White text on the
-/// navy hero band (contrast checked in tests).
+/// Wordmark, the one-line promise, who it is for, and proof chips. Every
+/// chip states something the repository can show (see docs/EVALUATOR_GUIDE.md).
 class _Story extends StatelessWidget {
   final bool wide;
 
@@ -112,40 +200,16 @@ class _Story extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: AppShadows.raised,
-                ),
-                child: const Icon(Icons.draw_rounded, size: 30, color: AppColors.primary),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Flexible(
-              child: Semantics(
-                header: true,
-                child: Text('Dysgraphia Tutor',
-                    style: text.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: wide ? AppSpacing.xl : AppSpacing.lg),
+        const AppWordmark(),
+        const SizedBox(height: AppSpacing.lg),
         Text(
           'Handwriting practice that adapts after every try.',
-          style: (wide ? text.displaySmall?.copyWith(fontSize: 40) : text.headlineMedium)
-              ?.copyWith(color: Colors.white, height: 1.12),
+          style: AppType.hero(context, wide: wide).copyWith(color: Colors.white, fontSize: wide ? 46 : 36),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Adaptive handwriting practice for children who find writing hard. Watch a letter being written, '
-          'trace it, then write it on your own. After each try the tutor suggests the next step.',
+          'Adaptive handwriting practice for children who find writing hard. Watch a letter, trace it, '
+          'then write it on your own.',
           style: text.bodyLarge?.copyWith(color: AppColors.onNavyMuted),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -153,10 +217,9 @@ class _Story extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            _Pillar(icon: Icons.play_circle_outline_rounded, label: 'Watch'),
-            _Pillar(icon: Icons.gesture_rounded, label: 'Trace'),
-            _Pillar(icon: Icons.edit_rounded, label: 'Write'),
-            _Pillar(icon: Icons.tune_rounded, label: 'Adapt'),
+            _ProofChip(icon: Icons.gesture_rounded, label: '52 letters drawn from stroke data'),
+            _ProofChip(icon: Icons.shield_outlined, label: 'Safety layer checks every decision'),
+            _ProofChip(icon: Icons.science_outlined, label: 'Simulation-trained, not clinically validated'),
           ],
         ),
       ],
@@ -164,26 +227,34 @@ class _Story extends StatelessWidget {
   }
 }
 
-class _Pillar extends StatelessWidget {
+class _ProofChip extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _Pillar({required this.icon, required this.label});
+  const _ProofChip({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.20)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: Colors.white),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white, height: 1.25),
+          ),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 18, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
-        ]),
-      );
+      ],
+    ),
+  );
 }
 
 class _StartPanel extends StatelessWidget {
@@ -191,147 +262,228 @@ class _StartPanel extends StatelessWidget {
   final String? fieldError;
   final VoidCallback onStart;
 
-  const _StartPanel({required this.controller, required this.fieldError, required this.onStart});
+  /// Hero version: field and button on one row, no intro sentence.
+  final bool compact;
+
+  const _StartPanel({required this.controller, required this.fieldError, required this.onStart, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return AppPanel(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      raised: true,
-      borderColor: Colors.transparent,
+    final field = TextField(
+      controller: controller,
+      style: const TextStyle(fontSize: 19),
+      textInputAction: TextInputAction.go,
+      onSubmitted: (_) => onStart(),
+      decoration: InputDecoration(
+        labelText: 'Child ID',
+        helperText: 'For the adult: a code, not a name (e.g. P-0042)',
+        errorText: fieldError,
+        prefixIcon: const Icon(Icons.badge_outlined),
+      ),
+    );
+    final button = ElevatedButton(
+      key: const Key('start-session'),
+      onPressed: onStart,
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: Text('Start Session')),
+          SizedBox(width: AppSpacing.sm),
+          Icon(Icons.arrow_forward_rounded),
+        ],
+      ),
+    );
+    return Container(
+      padding: EdgeInsets.all(compact ? AppSpacing.md + 4 : AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.paper,
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+        boxShadow: AppShadows.raised,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(header: true, child: Text("Let's practise writing!", style: text.headlineSmall)),
-          const SizedBox(height: AppSpacing.xs),
-          Text('Take your time. You can take a break whenever you need one.',
-              style: text.bodyMedium?.copyWith(color: AppColors.inkMuted)),
-          const SizedBox(height: AppSpacing.lg),
-          TextField(
-            controller: controller,
-            style: const TextStyle(fontSize: 19),
-            textInputAction: TextInputAction.go,
-            onSubmitted: (_) => onStart(),
-            decoration: InputDecoration(
-              labelText: 'Child ID',
-              helperText: 'For the adult: a code, not a name (e.g. P-0042)',
-              errorText: fieldError,
-              prefixIcon: const Icon(Icons.badge_outlined),
+          Semantics(header: true, child: Text("Let's practise writing!", style: text.titleLarge)),
+          if (!compact) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Take your time. You can take a break whenever you need one.',
+              style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          ElevatedButton(
-            key: const Key('start-session'),
-            onPressed: onStart,
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
+          ],
+          SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
+          if (compact)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(child: Text('Start Session')),
-                SizedBox(width: AppSpacing.sm),
-                Icon(Icons.arrow_forward_rounded),
+                Expanded(child: field),
+                const SizedBox(width: AppSpacing.md),
+                // Aligned with the field box (the helper text hangs below it).
+                Padding(padding: const EdgeInsets.only(top: 0), child: button),
               ],
-            ),
-          ),
+            )
+          else ...[
+            field,
+            const SizedBox(height: AppSpacing.lg),
+            button,
+          ],
         ],
       ),
     );
   }
 }
 
+/// The four practice steps as one rail: equal-height steps joined by a
+/// pen-stroke line (horizontal on wide screens, vertical on narrow ones).
 class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
 
   static const _steps = [
     (Icons.grid_view_rounded, 'Choose', 'Pick a letter, a word or a shape.'),
-    (Icons.play_circle_outline_rounded, 'Watch and trace', 'See the strokes in order, then trace over the guide.'),
-    (Icons.edit_rounded, 'Write on your own', 'Try it without the guide on lined paper.'),
-    (
-      Icons.tune_rounded,
-      'Next step',
-      'After each try the tutor suggests what to do next: a hint, a bigger guide, an easier or harder exercise, '
-          'or a short break.'
-    ),
+    (Icons.play_circle_outline_rounded, 'Watch and trace', 'See the strokes in order, then trace the guide.'),
+    (Icons.edit_outlined, 'Write on your own', 'Try it without the guide on lined paper.'),
+    (Icons.tune_rounded, 'Next step', 'The tutor suggests a hint, a new level or a break.'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 560 ? 2 : 1);
-      final w = (c.maxWidth - AppSpacing.md * (cols - 1)) / cols;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const AppEyebrow('How it works', color: AppColors.secondary),
-          const SizedBox(height: AppSpacing.xs),
-          Semantics(header: true, child: Text('How practice works', style: text.headlineSmall)),
-          const SizedBox(height: AppSpacing.md),
-          // Equal-height cards per row (IntrinsicHeight is cheap for 4 cards).
-          for (var row = 0; row * cols < _steps.length; row++) ...[
-            if (row > 0) const SizedBox(height: AppSpacing.md),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = row * cols; i < (row + 1) * cols && i < _steps.length; i++) ...[
-                    if (i > row * cols) const SizedBox(width: AppSpacing.md),
-                    SizedBox(
-                      width: w,
-                      child: _StepCard(index: i, icon: _steps[i].$1, title: _steps[i].$2, body: _steps[i].$3),
-                    ),
-                  ],
-                ],
-              ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final horizontal = c.maxWidth >= 760;
+        Widget node(int i) => Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.paper,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.secondary, width: 2),
+          ),
+          child: Icon(_steps[i].$1, color: AppColors.secondary, size: 22),
+        );
+        Widget copy(int i, {TextAlign align = TextAlign.start}) => Column(
+          crossAxisAlignment: align == TextAlign.start ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${i + 1}. ${_steps[i].$2}', style: text.titleMedium, textAlign: align),
+            const SizedBox(height: 4),
+            Text(
+              _steps[i].$3,
+              style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+              textAlign: align,
             ),
           ],
-        ],
-      );
-    });
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppEyebrow('How it works', color: AppColors.secondary),
+            const SizedBox(height: AppSpacing.xs),
+            Semantics(header: true, child: Text('How practice works', style: text.headlineSmall)),
+            const SizedBox(height: AppSpacing.lg),
+            if (horizontal)
+              Stack(
+                children: [
+                  // The joining line runs through the centres of the four nodes.
+                  Positioned(
+                    top: 21,
+                    left: c.maxWidth / 8,
+                    right: c.maxWidth / 8,
+                    child: Container(height: 2, color: AppColors.secondary.withValues(alpha: 0.35)),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < _steps.length; i++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                            child: Column(
+                              children: [
+                                node(i),
+                                const SizedBox(height: AppSpacing.md),
+                                copy(i, align: TextAlign.center),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              )
+            else
+              for (var i = 0; i < _steps.length; i++)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Column(
+                        children: [
+                          node(i),
+                          if (i < _steps.length - 1)
+                            Expanded(child: Container(width: 2, color: AppColors.secondary.withValues(alpha: 0.35))),
+                        ],
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: AppSpacing.lg),
+                          child: copy(i),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        );
+      },
+    );
   }
 }
 
-class _StepCard extends StatelessWidget {
-  final int index;
-  final IconData icon;
-  final String title;
-  final String body;
+/// "Welcome back": what really happened in this run of the app.
+class _ThisRun extends StatelessWidget {
+  final LearnerJournal journal;
+  final ApiService api;
 
-  const _StepCard({required this.index, required this.icon, required this.title, required this.body});
+  const _ThisRun({required this.journal, required this.api});
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.hairline),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: AppColors.secondarySoft, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: AppColors.secondary),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${index + 1}. $title', style: text.titleMedium),
-                const SizedBox(height: 2),
-                Text(body, style: text.bodyMedium?.copyWith(color: AppColors.inkMuted)),
-              ],
+    final last = journal.entries.last;
+    return Column(
+      key: const Key('home-this-run'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppEyebrow('This session so far', color: AppColors.secondary),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(header: true, child: Text('Welcome back, ${last.childId}', style: text.headlineSmall)),
             ),
-          ),
-        ],
-      ),
+            TextButton.icon(
+              key: const Key('home-progress'),
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LearnerProgressScreen())),
+              icon: const Icon(Icons.insights_rounded),
+              label: const Text('My progress'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        JournalStats(journal: journal),
+        const SizedBox(height: AppSpacing.md),
+        JournalHighlights(journal: journal),
+        const SizedBox(height: AppSpacing.lg),
+        Text('Recent activity', style: text.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        RecentActivityList(entries: journal.recent(4)),
+      ],
     );
   }
 }

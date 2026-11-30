@@ -7,26 +7,34 @@ description: >
   that lives in the backend; this app only captures input and renders
   the backend's response.
 publish_to: "none"
-version: 0.1.0
+version: 0.2.0
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
-  flutter: ">=3.13.0"
+  sdk: ">=3.8.0 <4.0.0"
+  flutter: ">=3.27.0"
 
 dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
   uuid: ^4.3.3
-  provider: ^6.1.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true
+
+  # The backend's own /exercises response (identical to
+  # test/fixtures/catalogue.json, which a backend test keeps in sync with the
+  # API). Used for the home preview and the offline demo; never for a real
+  # session, which always asks the server.
+  assets:
+    - assets/demo/catalogue.json
 
   # Lexend (SIL Open Font License 1.1, assets/fonts/OFL-Lexend.txt):
   # interface typeface, chosen for its wide, open letterforms. Latin subset
@@ -45,3 +53,15 @@ flutter:
           weight: 700
         - asset: assets/fonts/Lexend-800.ttf
           weight: 800
+    # Inter (SIL OFL 1.1, assets/fonts/OFL-Inter.txt): adult-facing surfaces
+    # (Tutor Insights). Latin subset converted from @fontsource/inter 5.3.0.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700

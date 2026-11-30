@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../models/alphabet.dart';
 import '../models/exercise.dart';
+import '../models/learner_journal.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_components.dart';
+import '../widgets/app_data_viz.dart';
 import '../widgets/letter_glyph.dart';
 import '../widgets/letter_guide.dart';
 import 'writing_screen.dart';
@@ -55,7 +57,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> with SingleTick
     _sequence = widget.sequence;
     // Only the guide and the stroke legend listen to the animation (through
     // AnimatedBuilder), so the rest of the page does not rebuild every frame.
-    _demo = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+    _demo = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
   }
 
   @override
@@ -81,11 +83,18 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> with SingleTick
     final other = widget.index.counterpart(_char);
     if (other == null) return;
     final toUpper = other.isUppercase;
-    _sequence = [for (final s in _sequence) toUpper ? s.toUpperCase() : s.toLowerCase()]
-        .where((s) => widget.index[s] != null)
-        .toList();
+    _sequence = [
+      for (final s in _sequence) toUpper ? s.toUpperCase() : s.toLowerCase(),
+    ].where((s) => widget.index[s] != null).toList();
     _show(other);
   }
+
+  bool _slow = false;
+
+  void _toggleSpeed() => setState(() {
+    _slow = !_slow;
+    _demo.duration = Duration(milliseconds: _slow ? 5200 : 2600);
+  });
 
   void _showMe() {
     if (AppMotion.reduced(context)) {
@@ -101,22 +110,27 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> with SingleTick
       _error = null;
     });
     try {
-      final resp =
-          await widget.api.startSession(widget.childId, exerciseId: _ex.exerciseId, practiceMode: practiceMode);
+      final resp = await widget.api.startSession(
+        widget.childId,
+        exerciseId: _ex.exerciseId,
+        practiceMode: practiceMode,
+      );
       if (!mounted) return;
       final exercise = Exercise.fromJson(resp['exercise'] as Map<String, dynamic>);
       final mode = resp['practice_mode'] is String ? resp['practice_mode'] as String : 'tracing';
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => WritingScreen(
-          api: widget.api,
-          sessionId: resp['session_id'] as String,
-          childId: widget.childId,
-          initialExercise: exercise,
-          initialMode: mode,
-          onSessionEnded: () {},
-          onAttemptAccepted: widget.log.record,
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WritingScreen(
+            api: widget.api,
+            sessionId: resp['session_id'] as String,
+            childId: widget.childId,
+            initialExercise: exercise,
+            initialMode: mode,
+            onSessionEnded: () {},
+            onAttemptAccepted: widget.log.record,
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (mounted) setState(() => _error = describeError(e));
     } finally {
@@ -162,11 +176,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> with SingleTick
                           const SizedBox(width: 6),
                           Text(
                             '${_ex.isUppercase ? other.target : _char} / ${_ex.isUppercase ? _char : other.target}',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
                           ),
                         ],
                       ),
@@ -178,68 +188,74 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> with SingleTick
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(builder: (context, c) {
-          final wide = c.maxWidth >= AppLayout.wideBreakpoint;
-          final guidePanel = _GuidePanel(
-            exercise: _ex,
-            char: _char,
-            demo: _demo,
-            onShowMe: _showMe,
-          );
-          final infoPanel = _InfoPanel(
-            exercise: _ex,
-            char: _char,
-            error: _error,
-            startingMode: _startingMode,
-            onStart: _starting ? null : _start,
-            pinActions: wide,
-          );
-          final nav = _SequenceNav(
-            prev: prev,
-            next: next,
-            onPrev: prev == null ? null : () => _show(widget.index[prev]!),
-            onNext: next == null ? null : () => _show(widget.index[next]!),
-          );
-          if (wide) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1400),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(flex: 3, child: guidePanel),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(flex: 2, child: infoPanel),
-                          ],
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final wide = c.maxWidth >= AppLayout.wideBreakpoint;
+            final guidePanel = _GuidePanel(
+              exercise: _ex,
+              char: _char,
+              demo: _demo,
+              onShowMe: _showMe,
+              slow: _slow,
+              onToggleSpeed: _toggleSpeed,
+            );
+            final infoPanel = _InfoPanel(
+              exercise: _ex,
+              char: _char,
+              error: _error,
+              startingMode: _startingMode,
+              onStart: _starting ? null : _start,
+              pinActions: wide,
+              counterpart: other,
+              onSwitchCase: _switchCase,
+            );
+            final nav = _SequenceNav(
+              prev: prev,
+              next: next,
+              onPrev: prev == null ? null : () => _show(widget.index[prev]!),
+              onNext: next == null ? null : () => _show(widget.index[next]!),
+            );
+            if (wide) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1400),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 3, child: guidePanel),
+                              const SizedBox(width: AppSpacing.lg),
+                              Expanded(flex: 2, child: infoPanel),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      nav,
-                    ],
+                        const SizedBox(height: AppSpacing.md),
+                        nav,
+                      ],
+                    ),
                   ),
                 ),
+              );
+            }
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: (c.maxWidth * 1.3).clamp(400.0, 640.0).toDouble(), child: guidePanel),
+                  const SizedBox(height: AppSpacing.md),
+                  infoPanel,
+                  const SizedBox(height: AppSpacing.md),
+                  nav,
+                ],
               ),
             );
-          }
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: (c.maxWidth * 1.3).clamp(400.0, 640.0).toDouble(), child: guidePanel),
-                const SizedBox(height: AppSpacing.md),
-                infoPanel,
-                const SizedBox(height: AppSpacing.md),
-                nav,
-              ],
-            ),
-          );
-        }),
+          },
+        ),
       ),
     );
   }
@@ -253,8 +269,17 @@ class _GuidePanel extends StatelessWidget {
   final String char;
   final AnimationController demo;
   final VoidCallback onShowMe;
+  final bool slow;
+  final VoidCallback? onToggleSpeed;
 
-  const _GuidePanel({required this.exercise, required this.char, required this.demo, required this.onShowMe});
+  const _GuidePanel({
+    required this.exercise,
+    required this.char,
+    required this.demo,
+    required this.onShowMe,
+    this.slow = false,
+    this.onToggleSpeed,
+  });
 
   /// Index of the stroke being drawn at demo progress [p] (strokes share the
   /// time by length, exactly as LetterGuidePainter draws them). The guide is
@@ -270,7 +295,7 @@ class _GuidePanel extends StatelessWidget {
 
     final lengths = [
       for (final s in strokes)
-        if (s.length >= 2) len(s)
+        if (s.length >= 2) len(s),
     ];
     final total = lengths.fold<double>(0, (a, b) => a + b);
     if (total <= 0) return 0;
@@ -299,50 +324,64 @@ class _GuidePanel extends StatelessWidget {
         animation: demo,
         builder: (context, _) {
           final playing = demo.isAnimating;
-          final demoProgress = playing || demo.value > 0 ? demo.value : null;
-          final active = playing ? activeStroke(strokes, demo.value) : null;
+          // Ease in and out so the pen starts and lands gently.
+          final eased = Curves.easeInOut.transform(demo.value);
+          final demoProgress = playing || demo.value > 0 ? eased : null;
+          final active = playing ? activeStroke(strokes, eased) : null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LayoutBuilder(builder: (context, hc) {
-                final title = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppEyebrow('$n ${n == 1 ? 'stroke' : 'strokes'} · in order',
-                        color: AppColors.secondary, icon: Icons.format_list_numbered_rounded),
-                    const SizedBox(height: 2),
-                    Semantics(
-                      header: true,
-                      child: Text('How to write it', style: text.titleLarge),
-                    ),
-                  ],
-                );
-                final showMe = FilledButton.icon(
-                  key: const Key('show-me'),
-                  onPressed: playing ? null : onShowMe,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.secondary,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.secondarySoft,
-                    disabledForegroundColor: AppColors.ink,
-                    minimumSize: const Size(0, 56),
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    textStyle: const TextStyle(fontFamily: kAppFontFamily, fontSize: 17, fontWeight: FontWeight.w600),
-                  ),
-                  icon: Icon(demo.value >= 1.0 ? Icons.replay_rounded : Icons.play_arrow_rounded),
-                  label: Text(playing ? 'Watch...' : (demo.value >= 1.0 ? 'Show me again' : 'Show me how')),
-                );
-                // Narrow panels: the button goes under the title, full width.
-                if (hc.maxWidth < 440) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [title, const SizedBox(height: AppSpacing.sm), showMe],
+              LayoutBuilder(
+                builder: (context, hc) {
+                  final title = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppEyebrow(
+                        '$n ${n == 1 ? 'stroke' : 'strokes'} · in order',
+                        color: AppColors.secondary,
+                        icon: Icons.format_list_numbered_rounded,
+                      ),
+                      const SizedBox(height: 2),
+                      Semantics(header: true, child: Text('How to write it', style: text.titleLarge)),
+                    ],
                   );
-                }
-                return Row(children: [Expanded(child: title), const SizedBox(width: AppSpacing.sm), showMe]);
-              }),
+                  final showMe = FilledButton.icon(
+                    key: const Key('show-me'),
+                    onPressed: playing ? null : onShowMe,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.secondary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: AppColors.secondarySoft,
+                      disabledForegroundColor: AppColors.ink,
+                      minimumSize: const Size(0, 56),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      textStyle: const TextStyle(fontFamily: kAppFontFamily, fontSize: 17, fontWeight: FontWeight.w600),
+                    ),
+                    icon: Icon(demo.value >= 1.0 ? Icons.replay_rounded : Icons.play_arrow_rounded),
+                    label: Text(playing ? 'Watch...' : (demo.value >= 1.0 ? 'Show me again' : 'Show me how')),
+                  );
+                  // Narrow panels: the button goes under the title, full width.
+                  if (hc.maxWidth < 440) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        title,
+                        const SizedBox(height: AppSpacing.sm),
+                        showMe,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: title),
+                      const SizedBox(width: AppSpacing.sm),
+                      showMe,
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(
                 child: LetterGuide(
@@ -350,21 +389,40 @@ class _GuidePanel extends StatelessWidget {
                   strokes: strokes,
                   lines: exercise.writingLines,
                   progress: demoProgress,
-                  semanticLabel: 'How to write ${letterName(char)}: $n '
+                  semanticLabel:
+                      'How to write ${letterName(char)}: $n '
                       '${n == 1 ? 'stroke' : 'strokes'}, start at the numbered dots and follow the arrows.',
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Text('Start at the green numbered dot. Follow the arrows.',
-                  textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+              if (onToggleSpeed != null)
+                Align(
+                  alignment: Alignment.center,
+                  child: Semantics(
+                    button: true,
+                    toggled: slow,
+                    label: 'Slow demonstration',
+                    child: ExcludeSemantics(
+                      child: TextButton.icon(
+                        key: const Key('demo-speed'),
+                        onPressed: playing ? null : onToggleSpeed,
+                        icon: Icon(slow ? Icons.check_box_outlined : Icons.check_box_outline_blank_rounded),
+                        label: const Text('Slow'),
+                      ),
+                    ),
+                  ),
+                ),
+              Text(
+                'Start at the green numbered dot. Follow the arrows.',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+              ),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 alignment: WrapAlignment.center,
-                children: [
-                  for (var i = 0; i < n; i++) _StrokeChip(index: i, active: active == i),
-                ],
+                children: [for (var i = 0; i < n; i++) _StrokeChip(index: i, active: active == i)],
               ),
             ],
           );
@@ -397,8 +455,10 @@ class _StrokeChip extends StatelessWidget {
           CircleAvatar(
             radius: 14,
             backgroundColor: color,
-            child: Text('${index + 1}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+            child: Text(
+              '${index + 1}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Text('Stroke ${index + 1}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -416,6 +476,10 @@ class _InfoPanel extends StatelessWidget {
   final void Function(String mode)? onStart;
   final bool pinActions;
 
+  /// The same letter in the other case, when the backend has it.
+  final Exercise? counterpart;
+  final VoidCallback? onSwitchCase;
+
   const _InfoPanel({
     required this.exercise,
     required this.char,
@@ -423,6 +487,8 @@ class _InfoPanel extends StatelessWidget {
     required this.startingMode,
     required this.onStart,
     this.pinActions = false,
+    this.counterpart,
+    this.onSwitchCase,
   });
 
   static const _journey = [
@@ -437,6 +503,9 @@ class _InfoPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final zone = zoneDescription(exercise.letterZone);
+    final journal = JournalScope.maybeOf(context);
+    final best = journal?.best(exercise.exerciseId);
+    final mastered = journal?.mastered(exercise.exerciseId) ?? false;
     final info = <Widget>[
       AppPanel(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -454,7 +523,11 @@ class _InfoPanel extends StatelessWidget {
                   // The letter exactly as it is taught (from its strokes).
                   child: Semantics(
                     label: letterName(char),
-                    child: LetterGlyph.of(exercise, key: const Key('reference-letter'), showLines: true),
+                    // Shared element: the glyph travels here from its tile.
+                    child: Hero(
+                      tag: 'glyph-${exercise.exerciseId}',
+                      child: LetterGlyph.of(exercise, key: const Key('reference-letter'), showLines: true),
+                    ),
                   ),
                 ),
               ),
@@ -466,9 +539,61 @@ class _InfoPanel extends StatelessWidget {
                 children: [
                   Text(letterName(char), style: text.headlineMedium),
                   if (zone.isNotEmpty) Text(zone, style: text.bodyLarge?.copyWith(color: AppColors.inkMuted)),
+                  const SizedBox(height: AppSpacing.sm),
+                  // Facts from the backend: its difficulty level for this
+                  // letter and, when there are any, this run's real results.
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      AppBadge(label: 'Level ${exercise.difficulty}', icon: Icons.signal_cellular_alt_rounded),
+                      if (mastered)
+                        const AppBadge(
+                          label: 'Mastered',
+                          icon: Icons.workspace_premium_rounded,
+                          tone: BadgeTone.success,
+                        )
+                      else if (best != null)
+                        AppBadge(label: 'Best ${best.round()}', icon: Icons.trending_up_rounded, tone: BadgeTone.info),
+                    ],
+                  ),
                 ],
               ),
             ),
+            // Small and capital side by side: tap to switch form.
+            if (counterpart != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Semantics(
+                button: true,
+                label: 'Compare with ${letterName(counterpart!.target!)}. Tap to switch.',
+                child: ExcludeSemantics(
+                  child: AppPressable(
+                    child: Material(
+                      key: const Key('compare-case'),
+                      color: AppColors.softBlue,
+                      borderRadius: BorderRadius.circular(18),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onSwitchCase,
+                        child: SizedBox(
+                          width: 76,
+                          height: 96,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                            child: Column(
+                              children: [
+                                Expanded(child: LetterGlyph.of(counterpart!, color: AppColors.inkMuted)),
+                                const Icon(Icons.swap_horiz_rounded, size: 18, color: AppColors.inkMuted),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -495,11 +620,7 @@ class _InfoPanel extends StatelessWidget {
     ];
     final actions = <Widget>[
       if (error != null) ...[
-        AppStatusBanner.error(
-          title: 'Practice could not start',
-          message: error!,
-          icon: Icons.wifi_off_rounded,
-        ),
+        AppStatusBanner.error(title: 'Practice could not start', message: error!, icon: Icons.wifi_off_rounded),
         const SizedBox(height: AppSpacing.md),
       ],
       ElevatedButton.icon(
@@ -520,8 +641,11 @@ class _InfoPanel extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Semantics(
             liveRegion: true,
-            child: Text('Starting practice...',
-                textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: AppColors.inkMuted)),
+            child: Text(
+              'Starting practice...',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: AppColors.inkMuted),
+            ),
           ),
         ),
     ];
@@ -554,10 +678,10 @@ class _ButtonSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const SizedBox(
-        width: 22,
-        height: 22,
-        child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.inkMuted),
-      );
+    width: 22,
+    height: 22,
+    child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.inkMuted),
+  );
 }
 
 class _SequenceNav extends StatelessWidget {
@@ -570,30 +694,30 @@ class _SequenceNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('prev-letter'),
-              onPressed: onPrev,
-              icon: const Icon(Icons.chevron_left_rounded),
-              label: Text(prev == null ? 'Previous' : 'Previous: $prev'),
-            ),
+    children: [
+      Expanded(
+        child: OutlinedButton.icon(
+          key: const Key('prev-letter'),
+          onPressed: onPrev,
+          icon: const Icon(Icons.chevron_left_rounded),
+          label: Text(prev == null ? 'Previous' : 'Previous: $prev'),
+        ),
+      ),
+      const SizedBox(width: AppSpacing.md),
+      Expanded(
+        child: OutlinedButton(
+          key: const Key('next-letter'),
+          onPressed: onNext,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(next == null ? 'Next' : 'Next: $next', overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: AppSpacing.xs),
+              const Icon(Icons.chevron_right_rounded),
+            ],
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: OutlinedButton(
-              key: const Key('next-letter'),
-              onPressed: onNext,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(child: Text(next == null ? 'Next' : 'Next: $next', overflow: TextOverflow.ellipsis)),
-                  const SizedBox(width: AppSpacing.xs),
-                  const Icon(Icons.chevron_right_rounded),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 }

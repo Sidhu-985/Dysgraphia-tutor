@@ -57,8 +57,12 @@ class TemplateFit {
 /// lined paper instead of being stretched to its own ink. With a descender
 /// line every letter shares the same frame, so a capital, a small letter and
 /// a letter with a tail all keep their true relative sizes.
-List<List<double>> fitPointsFor(List<List<double>> guidePoints, double? ascender, double? baseline,
-    {double? descender}) {
+List<List<double>> fitPointsFor(
+  List<List<double>> guidePoints,
+  double? ascender,
+  double? baseline, {
+  double? descender,
+}) {
   if (guidePoints.isEmpty || ascender == null || baseline == null) return guidePoints;
   final x = guidePoints.first[0];
   return [

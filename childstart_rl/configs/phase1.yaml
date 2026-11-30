@@ -1,0 +1,153 @@
+# Phase 1 configuration. Every value marked ASSUMPTION is a modelling choice,
+# not something verified against the data or the literature. Change freely;
+# the full config is copied into outputs/phase1/run_manifest.json for every run.
+
+paths:
+  data_root: "../DiaGraMo-project"        # folder that contains info/ and data/ (nested copy is auto-detected)
+  out_dir: "outputs/phase1"
+
+seed: 20261207
+
+io:
+  source: auto                  # auto | json | svc.  auto = processed JSON if present, else raw SVC
+  cognitive_csv_candidates:     # tried in order; delimiter + encoding are auto-detected
+    - "data/processed_data/cognitive_test_data/cognitiveTestCSV2data_cleaned.csv"
+    - "data/processed_data/cognitive_test_data/cognitiveTestCSV1data_cleaned.csv"
+    - "data/raw_data/cognitive_test_data/cognitiveTestCSV2data.csv"
+  include_flagged_children: false   # false = drop rows with flag_to_omit_total == 1 (13 rows in v2 of the dataset)
+
+signal:
+  # canonical name -> accepted aliases in the files (schema is verified at run time)
+  columns:
+    x: [x]
+    y: [y]
+    time: [time, t]
+    pen_status: [pen_status]
+    azimuth: [azimuth]
+    tilt: [tilt]
+    pressure: [pressure]
+  pen_down_value: 1
+  xy_unit: mm                   # ASSUMPTION: checked by the inspector against the nominal tablet area (warning only)
+  tablet_area_mm: [344, 194]    # ASSUMPTION: nominal Wacom Cintiq 16 active area, used ONLY for the plausibility warning
+  stroke_gap_s: 0.05            # ASSUMPTION: a time gap >50 ms inside a pen-down run starts a new stroke
+
+features:
+  sg_window: 11                 # ASSUMPTION: Savitzky-Golay window (samples, ~55 ms at 200 Hz)
+  sg_polyorder: 4               # ASSUMPTION: order 4 is needed for a 3rd derivative (jerk)
+  min_stroke_samples: 25        # strokes shorter than this are excluded from jerk/NCV (still counted as strokes)
+  min_stroke_len_mm: 5.0
+  dwell_speed_mm_s: 5.0         # ASSUMPTION: pen-down speed below this counts as a pause (dwell)
+  ncv_prominence_frac: 0.10     # ASSUMPTION: a speed peak must exceed 10% of the stroke's max speed to count
+  osc_prominence_frac: 0.25     # ASSUMPTION: oscillation extrema (saw/loops/rainbow) need 25% of y-range prominence
+  osc_min_distance_samples: 15
+  osc_min_extrema: 3
+  text_min_stroke_samples: 5
+  text_line_return_dx_mm: 40.0  # ASSUMPTION: a stroke starting >40 mm left of the previous one starts a new text line
+  text_min_strokes_per_line: 5
+
+task_families:                  # substring (case-insensitive) in the task name -> family
+  spiral: "spiral"
+  loops: "loops"
+  saw: "saw"
+  rainbow: "rainbow"
+  dictation: "dictation"
+  copy: "copy"
+  rcft: "rcft"
+element_codes:                  # task-name substring -> Codebook element code (used only for the rubric-validity table)
+  big-spiral: bs
+  small-spiral: ss
+  saw: zz
+  upper-loops: ul
+  lower-loops: ll
+  rainbow: r
+  combined-loops: cl
+task_sets:
+  gm: [spiral, loops, saw, rainbow]
+  osc: [saw, loops, rainbow]
+  text: [dictation, copy]
+  # a task_set name may also be a single family name (dictation, copy, spiral, ...) or 'all' (every family except rcft)
+  # RCFT drawings are kept in task_features.csv but excluded from child summaries (not comparable kinematically)
+
+child_features:                 # name: [task_set, task_feature, aggregator, mode-filter]
+  speed_gm:            [gm,   speed_mean_mm_s,   median, fast]
+  speed_gm_precise:    [gm,   speed_mean_mm_s,   median, precise]
+  speed_text:          [text, speed_mean_mm_s,   median, any]
+  pressure_mean_gm:    [gm,   pressure_mean,     median, any]
+  pressure_cv_gm:      [gm,   pressure_cv,       median, any]
+  pressure_cv_text:    [text, pressure_cv,       median, any]
+  pause_air_gm:        [gm,   pause_ratio_air,   median, any]
+  pause_total_gm:      [gm,   pause_ratio_total, median, any]
+  # NOTE pause measures come from COPY only: the dictation file spans ~13 min of teacher-paced dictation, so its air time is not child pausing
+  pause_air_copy:      [copy, pause_ratio_air,   median, any]
+  pause_total_copy:    [copy, pause_ratio_total, median, any]
+  air_pause_mean_copy: [copy, air_pause_mean_s,  median, any]
+  njerk_gm:            [gm,   njerk,             median, any]
+  ncv_gm:              [gm,   ncv_per_cm,        median, any]
+  njerk_text:          [text, njerk,             median, any]
+  ncv_text:            [text, ncv_per_cm,        median, any]
+  line_dev_gm:         [osc,  line_dev_norm,     median, any]
+  peak_height_cv_gm:   [osc,  peak_height_cv,    median, any]
+  peak_spacing_cv_gm:  [osc,  peak_spacing_cv,   median, any]
+  baseline_dev_text:   [text, baseline_dev_norm, median, any]
+  gap_rcv_text:        [text, gap_rcv,           median, any]
+  speed_drift_text:    [text, speed_drift,       median, any]
+  pause_drift_copy:    [copy, pause_drift,       median, any]
+  tilt_mean:           [all,  tilt_mean,         median, any]
+  tilt_sd:             [all,  tilt_sd,           median, any]
+  azimuth_circsd:      [all,  azimuth_circsd,    median, any]
+min_tasks_per_child: 8          # children with fewer usable task files are flagged (not dropped)
+
+normalization:
+  reference: typical_development     # group == 0, FIT split only (never val/test children)
+  age_poly_degree: 1                 # ASSUMPTION: linear age trend of the mean (age range is only ~8.2-11.9 y)
+  sd_model: constant                 # constant | linear.  'linear' is fitted and its slope p-value is always printed
+  winsor_z: 5.0
+  logit_eps: 0.001
+  transforms:                        # applied BEFORE age-referencing; unlisted features use 'none'
+    speed_gm: log
+    speed_gm_precise: log
+    speed_text: log
+    pressure_mean_gm: log
+    pressure_cv_gm: log
+    pressure_cv_text: log
+    pause_air_gm: logit
+    pause_total_gm: logit
+    pause_air_copy: logit
+    pause_total_copy: logit
+    air_pause_mean_copy: log
+    njerk_gm: log
+    njerk_text: log
+    ncv_gm: log
+    ncv_text: log
+    line_dev_gm: log
+    peak_height_cv_gm: log
+    peak_spacing_cv_gm: log
+    baseline_dev_text: log
+    gap_rcv_text: log
+
+splits:
+  fractions: {fit: 0.70, val: 0.10, test: 0.20}
+  stratify_by: [group, class]        # child-level split stratified by diagnosis x grade
+  group_by_site: false               # true = hold out whole sites (stricter; ID prefix = site code). Default follows the project spec (split by child).
+
+# ---------------------------------------------------------------------------------------------
+# PRE-REGISTERED decision rules (written and committed before the real-data run; see
+# docs/PREREG_phase1_feature_validity.md). Applied mechanically by report.proxy_decision.
+# ---------------------------------------------------------------------------------------------
+validity_rules:
+  min_n: 60
+  min_abs_rho: 0.20          # (a) signed Spearman rho (fit split) at least this, in the expected direction
+  bootstrap: 2000            # (b) child-level bootstrap 95% CI must exclude 0
+  seed: 20261108
+  alpha: 0.05                # (c) Holm-adjusted p across the primary tests
+  secondary_opposite_rho: 0.10   # (d) secondary target must not show an opposite-sign rho of this size
+  max_pct_missing: 20        # (e)
+  max_pct_zero_proxy: 50
+  max_pct_zero_generator: 30 # outcome-blind generator screen
+  max_abs_rho_dup: 0.95
+  proxies:                   # sign: expected sign of rho (irregularity vs rating). HLS higher = worse; element sums higher = better
+    baseline_dev_text:  {primary: layout,       secondary: hls_total, sign: "+"}
+    gap_rcv_text:       {primary: layout,       secondary: hls_total, sign: "+"}
+    line_dev_gm:        {primary: osc_elements, sign: "-"}
+    peak_height_cv_gm:  {primary: osc_elements, sign: "-"}
+    peak_spacing_cv_gm: {primary: osc_elements, sign: "-"}

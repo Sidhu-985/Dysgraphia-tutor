@@ -1,5 +1,10 @@
 # Final acceptance matrix (final-submission pass, 2026-10-29)
 
+> **Status note, 17 Nov 2026 (added; the text below is the unchanged record).** This document describes the state before the R12_4 checkpoint. It is no longer current. The R12_4 checkpoint passes the same, unmodified behavioural gate, and the live server reports `policy_mode: dqn`, `behavioral_gate_passed: true`, SHA-256 `411b7d07…05cf` (`UI_TRANSFORMATION_EVIDENCE/logs/health_live_r12_4.json`). The rule-based fallback remains in place for a gate failure.
+
+> **Status note, 17 Nov 2026 (added; the text below is the unchanged record).** Statements below that the tablet app was "written, not compiled" are no longer current. The app is analysed and tested with the Flutter SDK (`UI_TRANSFORMATION_EVIDENCE/logs/flutter_analyze.txt`, `flutter_test.txt`) and has been run in a browser against the live server. It has still not been run on a physical tablet.
+
+
 **PASS** means verified by the cited evidence. **FAIL** means measured and not met. **BLOCKED** means it could not be run in this environment. **NOT RUN** means it was not attempted. Nothing BLOCKED or NOT RUN is counted as PASS. Environment: `evidence/final/baseline_environment.md`. Every result was reproduced from the packaged ZIP before any change: `evidence/final/baseline_*`.
 
 | Requirement | Status | Evidence | Remaining issue |

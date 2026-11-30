@@ -13,3 +13,7 @@ build/
 local.properties
 .DS_Store
 Thumbs.db
+
+# never publish: session database and per-child data
+*.db
+**/data/state12_*.csv

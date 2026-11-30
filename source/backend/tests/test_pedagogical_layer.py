@@ -351,3 +351,39 @@ def test_no_current_exercise_does_not_crash_deescalation():
     decision = apply_pedagogical_layer(INCREASE_DIFFICULTY, s, feat, cfg=cfg)
     # No current exercise -> no de-escalation
     assert not decision.overridden
+
+
+# ---------------------------------------------------------------------------
+# Post-review fix (2026-11-26): no de-escalation at the lowest level
+# ---------------------------------------------------------------------------
+def test_deescalation_does_not_fire_at_lowest_level():
+    """At the lowest level of the track a decrease is a no-op, so the
+    policy's own (supportive) action must be kept."""
+    cfg = PedagogicalLayerConfig(enable_deescalation_after_repeated_failure=True,
+                                 max_attempts_at_letter=4)
+    s = _session(current_eid="letter_lower_l", difficulty=0,
+                 retries_on_current_exercise=6)
+    decision = apply_pedagogical_layer(SHOW_HINT, s, _features(prev_score=0.2), cfg=cfg)
+    assert decision.shaped_action_id == SHOW_HINT
+    assert decision.rule != "deescalation"
+
+
+def test_deescalation_still_fires_one_level_above_lowest():
+    cfg = PedagogicalLayerConfig(enable_deescalation_after_repeated_failure=True,
+                                 max_attempts_at_letter=4)
+    s = _session(current_eid="letter_lower_c", difficulty=1,
+                 retries_on_current_exercise=4)
+    decision = apply_pedagogical_layer(SHOW_HINT, s, _features(prev_score=0.2), cfg=cfg)
+    assert decision.shaped_action_id == DECREASE_DIFFICULTY
+    assert decision.rule == "deescalation"
+
+
+def test_deescalation_respects_track_lowest_level_for_words():
+    """Words start at level 1, so level 1 is the lowest for that track."""
+    from app.exercises import CATALOGUE
+    word_l1 = next(k for k, v in CATALOGUE.items() if v.category == "word" and v.difficulty == 1)
+    cfg = PedagogicalLayerConfig(enable_deescalation_after_repeated_failure=True,
+                                 max_attempts_at_letter=4)
+    s = _session(current_eid=word_l1, difficulty=1, retries_on_current_exercise=5)
+    decision = apply_pedagogical_layer(REPLAY_STROKE_ANIMATION, s, _features(prev_score=0.2), cfg=cfg)
+    assert decision.shaped_action_id == REPLAY_STROKE_ANIMATION
